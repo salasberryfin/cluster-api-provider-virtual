@@ -38,11 +38,6 @@ spec:
             type: object
           spec:
             description: spec defines the desired state of VirtualCluster
-            properties:
-              foo:
-                description: foo is an example field of VirtualCluster. Edit virtualcluster_types.go
-                  to remove/update
-                type: string
             type: object
           status:
             description: status defines the observed state of VirtualCluster
@@ -116,6 +111,17 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
+              initialization:
+                description: |-
+                  Initialization provides observations of the VirtualCluster initialization process.
+                  This is part of the CAPI contract.
+                properties:
+                  initialized:
+                    description: |-
+                      Provisioned indicates whether the VirtualCluster has been fully provisioned.
+                      This is part of the CAPI contract.
+                    type: boolean
+                type: object
             type: object
         required:
         - spec

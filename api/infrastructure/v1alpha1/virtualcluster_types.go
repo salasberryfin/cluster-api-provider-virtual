@@ -21,29 +21,12 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-// EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
-// NOTE: json tags are required.  Any new fields you add must have json tags for the fields to be serialized.
-
 // VirtualClusterSpec defines the desired state of VirtualCluster
-type VirtualClusterSpec struct {
-	// INSERT ADDITIONAL SPEC FIELDS - desired state of cluster
-	// Important: Run "make" to regenerate code after modifying this file
-	// The following markers will use OpenAPI v3 schema to validate the value
-	// More info: https://book.kubebuilder.io/reference/markers/crd-validation.html
-
-	// foo is an example field of VirtualCluster. Edit virtualcluster_types.go to remove/update
-	// +optional
-	Foo *string `json:"foo,omitempty"`
-}
+// This is required to satisfy the CAPI contract but it is not used to provisioning actual infrastructure.
+type VirtualClusterSpec struct{}
 
 // VirtualClusterStatus defines the observed state of VirtualCluster.
 type VirtualClusterStatus struct {
-	// INSERT ADDITIONAL STATUS FIELD - define observed state of cluster
-	// Important: Run "make" to regenerate code after modifying this file
-
-	// For Kubernetes API conventions, see:
-	// https://github.com/kubernetes/community/blob/master/contributors/devel/sig-architecture/api-conventions.md#typical-status-properties
-
 	// conditions represent the current state of the VirtualCluster resource.
 	// Each condition has a unique type and reflects the status of a specific aspect of the resource.
 	//
@@ -57,6 +40,10 @@ type VirtualClusterStatus struct {
 	// +listMapKey=type
 	// +optional
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
+
+	// Initialization provides observations of the VirtualCluster initialization process.
+	// This is part of the CAPI contract.
+	Initialization VirtualClusterInitializationStatus `json:"initialization,omitempty"`
 }
 
 // +kubebuilder:object:root=true
@@ -86,6 +73,13 @@ type VirtualClusterList struct {
 	metav1.TypeMeta `json:",inline"`
 	metav1.ListMeta `json:"metadata,omitzero"`
 	Items           []VirtualCluster `json:"items"`
+}
+
+type VirtualClusterInitializationStatus struct {
+	// Provisioned indicates whether the VirtualCluster has been fully provisioned.
+	// This is part of the CAPI contract.
+	// +optional
+	Provisioned bool `json:"initialized,omitempty"`
 }
 
 func init() {
