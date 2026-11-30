@@ -27,7 +27,7 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	infrastructurev1alpha1 "github.com/salasberryfin/cluster-api-provider-virtual/api/v1alpha1"
+	infrastructurev1alpha1 "github.com/salasberryfin/cluster-api-provider-virtual/api/infrastructure/v1alpha1"
 )
 
 var _ = Describe("VirtualCluster Controller", func() {

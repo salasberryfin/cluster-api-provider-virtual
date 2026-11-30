@@ -6,6 +6,7 @@ cliVersion: 4.16.0
 domain: cluster.x-k8s.io
 layout:
 - go.kubebuilder.io/v4
+multigroup: true
 projectName: cluster-api-provider-virtual
 repo: github.com/salasberryfin/cluster-api-provider-virtual
 resources:
@@ -16,6 +17,6 @@ resources:
   domain: cluster.x-k8s.io
   group: infrastructure
   kind: VirtualCluster
-  path: github.com/salasberryfin/cluster-api-provider-virtual/api/v1alpha1
+  path: github.com/salasberryfin/cluster-api-provider-virtual/api/infrastructure/v1alpha1
   version: v1alpha1
 version: "3"

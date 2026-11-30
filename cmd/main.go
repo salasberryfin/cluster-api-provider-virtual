@@ -35,8 +35,8 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
-	infrastructurev1alpha1 "github.com/salasberryfin/cluster-api-provider-virtual/api/v1alpha1"
-	"github.com/salasberryfin/cluster-api-provider-virtual/internal/controller"
+	infrastructurev1alpha1 "github.com/salasberryfin/cluster-api-provider-virtual/api/infrastructure/v1alpha1"
+	infracontroller "github.com/salasberryfin/cluster-api-provider-virtual/internal/controller/infrastructure"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -182,7 +182,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := (&controller.VirtualClusterReconciler{
+	if err := (&infracontroller.VirtualClusterReconciler{
 		Client: mgr.GetClient(),
 		Scheme: mgr.GetScheme(),
 	}).SetupWithManager(mgr); err != nil {
