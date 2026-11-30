@@ -19,11 +19,30 @@ package v1alpha1
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+
+	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
+)
+
+const (
+	// VirtualClusterReadyCondition is true when the VirtualCluster is fully provisioned and ready.
+	VirtualClusterReadyCondition = clusterv1.ReadyCondition
+
+	// VirtualClusterReadyReason surfaces when the VirtualCluster is fully provisioned.
+	VirtualClusterReadyReason = clusterv1.ReadyReason
+
+	// VirtualClusterNotReadyReason surfaces when the VirtualCluster is not fully provisioned.
+	VirtualClusterNotReadyReason = clusterv1.NotReadyReason
+
+	// VirtualClusterProvisioningReason surfaces when the VirtualCluster readiness is unknown.
+	VirtualClusterReadyUnknownReason = clusterv1.ReadyUnknownReason
 )
 
 // VirtualClusterSpec defines the desired state of VirtualCluster
 // This is required to satisfy the CAPI contract but it is not used to provisioning actual infrastructure.
-type VirtualClusterSpec struct{}
+type VirtualClusterSpec struct {
+	// ControlPlaneEndpoint is the endpoint used to communicate with the control plane of the VirtualCluster.
+	ControlPlaneEndpoint APIEndpoint `json:"controlPlaneEndpoint,omitempty"`
+}
 
 // VirtualClusterStatus defines the observed state of VirtualCluster.
 type VirtualClusterStatus struct {
@@ -80,6 +99,22 @@ type VirtualClusterInitializationStatus struct {
 	// This is part of the CAPI contract.
 	// +optional
 	Provisioned bool `json:"initialized,omitempty"`
+}
+
+// APIEndpoint represents a reachable Kubernetes API endpoint.
+// +kubebuilder:validation:MinProperties=1
+type APIEndpoint struct {
+	// host is the hostname on which the API server is serving.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=512
+	Host string `json:"host,omitempty"`
+
+	// port is the port on which the API server is serving.
+	// +optional
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=65535
+	Port int32 `json:"port,omitempty"`
 }
 
 func init() {
