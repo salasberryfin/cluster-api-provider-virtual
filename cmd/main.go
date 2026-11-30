@@ -35,7 +35,9 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
+	controlplanev1alpha1 "github.com/salasberryfin/cluster-api-provider-virtual/api/controlplane/v1alpha1"
 	infrastructurev1alpha1 "github.com/salasberryfin/cluster-api-provider-virtual/api/infrastructure/v1alpha1"
+	controlplanecontroller "github.com/salasberryfin/cluster-api-provider-virtual/internal/controller/controlplane"
 	infracontroller "github.com/salasberryfin/cluster-api-provider-virtual/internal/controller/infrastructure"
 	// +kubebuilder:scaffold:imports
 )
@@ -49,6 +51,7 @@ func init() {
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
 
 	utilruntime.Must(infrastructurev1alpha1.AddToScheme(scheme))
+	utilruntime.Must(controlplanev1alpha1.AddToScheme(scheme))
 	// +kubebuilder:scaffold:scheme
 }
 
@@ -187,6 +190,13 @@ func main() {
 		Scheme: mgr.GetScheme(),
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "virtualcluster")
+		os.Exit(1)
+	}
+	if err := (&controlplanecontroller.VirtualClusterControlPlaneReconciler{
+		Client: mgr.GetClient(),
+		Scheme: mgr.GetScheme(),
+	}).SetupWithManager(mgr); err != nil {
+		setupLog.Error(err, "Failed to create controller", "controller", "controlplane-virtualclustercontrolplane")
 		os.Exit(1)
 	}
 	// +kubebuilder:scaffold:builder
