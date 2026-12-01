@@ -134,7 +134,7 @@ spec:
                   Initialization provides observations of the VirtualCluster initialization process.
                   This is part of the CAPI contract.
                 properties:
-                  initialized:
+                  provisioned:
                     description: |-
                       Provisioned indicates whether the VirtualCluster has been fully provisioned.
                       This is part of the CAPI contract.

@@ -122,6 +122,14 @@ type APIEndpoint struct {
 	Port int32 `json:"port,omitempty"`
 }
 
+func (vc *VirtualCluster) GetConditions() []metav1.Condition {
+	return vc.Status.Conditions
+}
+
+func (vc *VirtualCluster) SetConditions(conditions []metav1.Condition) {
+	vc.Status.Conditions = conditions
+}
+
 func init() {
 	SchemeBuilder.Register(func(s *runtime.Scheme) error {
 		s.AddKnownTypes(SchemeGroupVersion, &VirtualCluster{}, &VirtualClusterList{})
