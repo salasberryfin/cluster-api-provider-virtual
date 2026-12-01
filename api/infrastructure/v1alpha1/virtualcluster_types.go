@@ -47,7 +47,7 @@ const (
 type VirtualClusterSpec struct {
 	// ControlPlaneEndpoint is the endpoint used to communicate with the control plane of the VirtualCluster.
 	// +optional
-	ControlPlaneEndpoint APIEndpoint `json:"controlPlaneEndpoint,omitempty"`
+	ControlPlaneEndpoint APIEndpoint `json:"controlPlaneEndpoint,omitempty,omitzero"`
 }
 
 // VirtualClusterStatus defines the observed state of VirtualCluster.

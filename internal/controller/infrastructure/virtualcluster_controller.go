@@ -19,12 +19,21 @@ package controller
 import (
 	"context"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	kerrors "k8s.io/apimachinery/pkg/util/errors"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
-	infrastructurev1alpha1 "github.com/salasberryfin/cluster-api-provider-virtual/api/infrastructure/v1alpha1"
+	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
+	"sigs.k8s.io/cluster-api/util"
+	"sigs.k8s.io/cluster-api/util/annotations"
+	"sigs.k8s.io/cluster-api/util/conditions"
+	"sigs.k8s.io/cluster-api/util/finalizers"
+	"sigs.k8s.io/cluster-api/util/patch"
+
+	infrav1alpha1 "github.com/salasberryfin/cluster-api-provider-virtual/api/infrastructure/v1alpha1"
 )
 
 // VirtualClusterReconciler reconciles a VirtualCluster object
@@ -37,19 +46,77 @@ type VirtualClusterReconciler struct {
 // +kubebuilder:rbac:groups=infrastructure.cluster.x-k8s.io,resources=virtualclusters/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=infrastructure.cluster.x-k8s.io,resources=virtualclusters/finalizers,verbs=update
 
-// Reconcile is part of the main kubernetes reconciliation loop which aims to
-// move the current state of the cluster closer to the desired state.
-// TODO(user): Modify the Reconcile function to compare the state specified by
-// the VirtualCluster object against the actual cluster state, and then
-// perform operations to make the cluster state reflect the state specified by
-// the user.
-//
-// For more details, check Reconcile and its Result here:
-// - https://pkg.go.dev/sigs.k8s.io/controller-runtime@v0.25.0/pkg/reconcile
-func (r *VirtualClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
-	_ = logf.FromContext(ctx)
+func (r *VirtualClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (_ ctrl.Result, rerr error) {
+	log := logf.FromContext(ctx)
 
-	// TODO(user): your logic here
+	virtualCluster := &infrav1alpha1.VirtualCluster{}
+	if err := r.Get(ctx, req.NamespacedName, virtualCluster); err != nil {
+		log.Info("Unable to fetch VirtualCluster", "name", req.NamespacedName, "error", err)
+
+		return ctrl.Result{}, client.IgnoreNotFound(err)
+	}
+
+	log.Info("Reconciling VirtualCluster", "name", virtualCluster.Name, "namespace", virtualCluster.Namespace)
+
+	if annotations.IsExternallyManaged(virtualCluster) {
+		log.Info("VirtualCluster is externally managed, skipping reconciliation", "name", virtualCluster.Name, "namespace", virtualCluster.Namespace)
+
+		return ctrl.Result{}, nil
+	}
+
+	// TODO: check CAPI cluster owner: if not owned, do not reconcile
+	cluster, err := util.GetOwnerCluster(ctx, r.Client, virtualCluster.ObjectMeta)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+
+	if cluster == nil {
+		log.Info("Cluster controller has not yet set OwnerRef", "name", virtualCluster.Name, "namespace", virtualCluster.Namespace)
+
+		return ctrl.Result{}, nil
+	}
+
+	// first, set the virtual cluster's finalizer to prevent orphaned resources.
+	// when the finalizer is first added, the virtual cluster will be requeued for reconciliation.
+	if added, err := finalizers.EnsureFinalizer(ctx, r.Client, virtualCluster, infrav1alpha1.VirtualClusterFinalizer); err != nil || added {
+		return ctrl.Result{}, err
+	}
+
+	// Initialize the patch helper
+	patchHelper, err := patch.NewHelper(virtualCluster, r.Client)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+
+	// Always attempt to Patch the VirtualCluster object and status after each reconciliation.
+	defer func() {
+		if err := r.patchDevCluster(ctx, patchHelper, virtualCluster); err != nil {
+			rerr = kerrors.NewAggregate([]error{rerr, err})
+		}
+	}()
+
+	if !virtualCluster.DeletionTimestamp.IsZero() {
+		return r.reconcileDelete(ctx, virtualCluster)
+	}
+
+	return r.reconcileNormal(ctx, virtualCluster, cluster)
+}
+
+func (r *VirtualClusterReconciler) reconcileNormal(ctx context.Context, virtualCluster *infrav1alpha1.VirtualCluster, cluster *clusterv1.Cluster) (ctrl.Result, error) {
+	// TODO: reconcile provider-specific infra: nothing to do on a virtual cluster.
+
+	// TODO: record load balancer hostname and port in spec.controlPlaneEndpoint
+
+	// TODO: set status.initialization.provisioned=true.
+	// Mark the virtual cluster ready
+	virtualCluster.Status.Initialization.Provisioned = new(true)
+	conditions.Set(virtualCluster, metav1.Condition{
+		Type:   infrav1alpha1.VirtualClusterReadyCondition,
+		Status: metav1.ConditionTrue,
+		Reason: infrav1alpha1.VirtualClusterReadyReason,
+	})
+
+	// TODO: patch resource to persist changes
 
 	return ctrl.Result{}, nil
 }
@@ -57,7 +124,22 @@ func (r *VirtualClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 // SetupWithManager sets up the controller with the Manager.
 func (r *VirtualClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&infrastructurev1alpha1.VirtualCluster{}).
+		For(&infrav1alpha1.VirtualCluster{}).
 		Named("virtualcluster").
 		Complete(r)
+}
+
+func (r *VirtualClusterReconciler) patchDevCluster(ctx context.Context, patchHelper *patch.Helper, virtualCluster *infrav1alpha1.VirtualCluster) error {
+	return nil
+}
+
+func (r *VirtualClusterReconciler) reconcileDelete(ctx context.Context, virtualCluster *infrav1alpha1.VirtualCluster) (ctrl.Result, error) {
+	log := logf.FromContext(ctx)
+
+	log.Info("VirtualCluster is marked for deletion", "name", virtualCluster.Name, "namespace", virtualCluster.Namespace)
+	// TODO: implement deletion logic
+
+	// TODO: delete provider-specific finalizer/s
+
+	return ctrl.Result{}, nil
 }
