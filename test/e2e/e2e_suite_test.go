@@ -32,8 +32,10 @@ import (
 )
 
 var (
-	// managerImage is the manager image to be built and loaded for testing.
-	managerImage = "example.com/cluster-api-provider-virtual:v0.0.1"
+	// provider images to be built and loaded for testing; they match the
+	// images referenced by each provider's config/default/manager_image_patch.yaml.
+	controlPlaneImage     = "ghcr.io/salasberryfin/cluster-api-virtual-controlplane:dev"
+	infrastructureImage   = "ghcr.io/salasberryfin/cluster-api-virtual-infrastructure:dev"
 	// shouldCleanupCertManager tracks whether CertManager was installed by this suite.
 	shouldCleanupCertManager = false
 )
@@ -51,16 +53,16 @@ func TestE2E(t *testing.T) {
 }
 
 var _ = BeforeSuite(func() {
-	By("building the manager image")
-	cmd := exec.Command("make", "docker-build", fmt.Sprintf("IMG=%s", managerImage))
+	By("building the provider images")
+	cmd := exec.Command("make", "docker-build")
 	_, err := utils.Run(cmd)
-	ExpectWithOffset(1, err).NotTo(HaveOccurred(), "Failed to build the manager image")
+	ExpectWithOffset(1, err).NotTo(HaveOccurred(), "Failed to build the provider images")
 
 	// TODO(user): If you want to change the e2e test vendor from Kind,
 	// ensure the image is built and available, then remove the following block.
-	By("loading the manager image on Kind")
-	err = utils.LoadImageToKindClusterWithName(managerImage)
-	ExpectWithOffset(1, err).NotTo(HaveOccurred(), "Failed to load the manager image into Kind")
+	By("loading the provider images on Kind")
+	ExpectWithOffset(1, utils.LoadImageToKindClusterWithName(controlPlaneImage)).NotTo(HaveOccurred(), "Failed to load the control plane image into Kind")
+	ExpectWithOffset(1, utils.LoadImageToKindClusterWithName(infrastructureImage)).NotTo(HaveOccurred(), "Failed to load the infrastructure image into Kind")
 
 	configureKubectlKubeRC()
 	setupCertManager()

@@ -25,8 +25,6 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
 	controlplanev1alpha1 "github.com/salasberryfin/cluster-api-provider-virtual/api/controlplane/v1alpha1"
 )
 
@@ -49,13 +47,10 @@ var _ = Describe("VirtualClusterControlPlane Controller", func() {
 			By("creating the custom resource for the Kind VirtualClusterControlPlane")
 			err := k8sClient.Get(ctx, typeNamespacedName, virtualclustercontrolplane)
 			if err != nil && errors.IsNotFound(err) {
-				resource := &controlplanev1alpha1.VirtualClusterControlPlane{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      resourceName,
-						Namespace: resourceNamespace,
-					},
-					// TODO(user): Specify other spec details if needed.
-				}
+				resource := &controlplanev1alpha1.VirtualClusterControlPlane{}
+				resource.Name = resourceName
+				resource.Namespace = resourceNamespace
+				// TODO(user): Specify other spec details if needed.
 				Expect(k8sClient.Create(ctx, resource)).To(Succeed())
 			}
 		})

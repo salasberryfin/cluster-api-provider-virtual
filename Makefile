@@ -3,7 +3,7 @@
 #   - controlplane    -> VirtualClusterControlPlane controller
 #   - infrastructure  -> VirtualCluster controller
 REGISTRY ?= ghcr.io/salasberryfin
-CONTROLPLANE_IMG ?= $(REGISTRY)/cluster-api-virtual-controlplane:dev
+CONTROLPLANE_IMG ?= $(REGISTRY)/cluster-api-virtual-control-plane:dev
 INFRASTRUCTURE_IMG ?= $(REGISTRY)/cluster-api-virtual-infrastructure:dev
 # YEAR defines the year value used for substituting the YEAR placeholder in the boilerplate header.
 YEAR ?= $(shell date +%Y)
@@ -353,7 +353,7 @@ ENVTEST_K8S_VERSION ?= $(shell v='$(call gomodver,k8s.io/api)'; \
   [ -n "$$v" ] || { echo "Set ENVTEST_K8S_VERSION manually (k8s.io/api replace has no tag)" >&2; exit 1; }; \
   printf '%s\n' "$$v" | sed -E 's/^v?[0-9]+\.([0-9]+).*/1.\1/')
 
-GOLANGCI_LINT_VERSION ?= v2.13.1
+GOLANGCI_LINT_VERSION ?= v2.15.0
 .PHONY: kustomize
 kustomize: $(KUSTOMIZE) ## Download kustomize locally if necessary.
 $(KUSTOMIZE): $(LOCALBIN)
