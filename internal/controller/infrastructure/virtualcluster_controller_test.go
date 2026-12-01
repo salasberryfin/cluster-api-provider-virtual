@@ -18,6 +18,7 @@ package controller
 
 import (
 	"context"
+	"fmt"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -57,7 +58,6 @@ var _ = Describe("VirtualCluster Controller", func() {
 		})
 
 		AfterEach(func() {
-			// TODO(user): Cleanup logic after each test, like removing the resource instance.
 			resource := &infrastructurev1alpha1.VirtualCluster{}
 			err := k8sClient.Get(ctx, typeNamespacedName, resource)
 			Expect(err).NotTo(HaveOccurred())
@@ -77,6 +77,13 @@ var _ = Describe("VirtualCluster Controller", func() {
 				NamespacedName: typeNamespacedName,
 			})
 			Expect(err).NotTo(HaveOccurred())
+
+			By("CAPI should set the OwnerRef on the VirtualCluster")
+			virtualCluster := &infrastructurev1alpha1.VirtualCluster{}
+			err = k8sClient.Get(ctx, typeNamespacedName, virtualCluster)
+			Expect(err).NotTo(HaveOccurred())
+			fmt.Println("##### OnwerReferences", virtualCluster.OwnerReferences)
+			Expect(virtualCluster.OwnerReferences).NotTo(BeEmpty())
 		})
 	})
 })

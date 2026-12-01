@@ -14,6 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
+// package controller contains the control plane reconciler logic.
 package controller
 
 import (
@@ -24,6 +25,7 @@ import (
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
@@ -64,7 +66,6 @@ func (r *VirtualClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		return ctrl.Result{}, nil
 	}
 
-	// TODO: check CAPI cluster owner: if not owned, do not reconcile
 	cluster, err := util.GetOwnerCluster(ctx, r.Client, virtualCluster.ObjectMeta)
 	if err != nil {
 		return ctrl.Result{}, err
@@ -102,12 +103,11 @@ func (r *VirtualClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	return r.reconcileNormal(ctx, virtualCluster, cluster)
 }
 
-func (r *VirtualClusterReconciler) reconcileNormal(ctx context.Context, virtualCluster *infrav1alpha1.VirtualCluster, cluster *clusterv1.Cluster) (ctrl.Result, error) {
-	// TODO: reconcile provider-specific infra: nothing to do on a virtual cluster.
+func (r *VirtualClusterReconciler) reconcileNormal(_ context.Context, virtualCluster *infrav1alpha1.VirtualCluster, _ *clusterv1.Cluster) (ctrl.Result, error) {
+	// reconcile provider-specific infra: nothing to do on a virtual cluster.
 
-	// TODO: record load balancer hostname and port in spec.controlPlaneEndpoint
+	// TODO: record load balancer hostname and port in spec.controlPlaneEndpoint?
 
-	// TODO: set status.initialization.provisioned=true.
 	// Mark the virtual cluster ready
 	virtualCluster.Status.Initialization.Provisioned = new(true)
 	conditions.Set(virtualCluster, metav1.Condition{
@@ -115,8 +115,6 @@ func (r *VirtualClusterReconciler) reconcileNormal(ctx context.Context, virtualC
 		Status: metav1.ConditionTrue,
 		Reason: infrav1alpha1.VirtualClusterReadyReason,
 	})
-
-	// TODO: patch resource to persist changes
 
 	return ctrl.Result{}, nil
 }
@@ -130,16 +128,22 @@ func (r *VirtualClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 }
 
 func (r *VirtualClusterReconciler) patchDevCluster(ctx context.Context, patchHelper *patch.Helper, virtualCluster *infrav1alpha1.VirtualCluster) error {
-	return nil
+	// patch the object
+	// NOTE: investigate condition setting
+	return patchHelper.Patch(ctx, virtualCluster)
 }
 
 func (r *VirtualClusterReconciler) reconcileDelete(ctx context.Context, virtualCluster *infrav1alpha1.VirtualCluster) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
 
 	log.Info("VirtualCluster is marked for deletion", "name", virtualCluster.Name, "namespace", virtualCluster.Namespace)
-	// TODO: implement deletion logic
 
-	// TODO: delete provider-specific finalizer/s
+	// there's no cluster infrastructure, so the controller simply removes the finalized to allow the deletion to proceed.
+	if controllerutil.RemoveFinalizer(virtualCluster, infrav1alpha1.VirtualClusterFinalizer) {
+		if err := r.Update(ctx, virtualCluster); err != nil {
+			return ctrl.Result{}, err
+		}
+	}
 
 	return ctrl.Result{}, nil
 }
