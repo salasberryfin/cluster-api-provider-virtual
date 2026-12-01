@@ -1,0 +1,38 @@
+[
+    {
+        "name": "virtual-control-plane",
+        "config": {
+            "context": "controlplane",
+            "image": "ghcr.io/salasberryfin/cluster-api-virtual-control-plane:dev",
+            "live_reload_deps": [
+                "main.go",
+                "go.mod",
+                "go.sum",
+                "api",
+                "internal",
+                "pkg",
+                "../pkg"
+            ],
+            "label": "CAPVIRT",
+            "kustomize_config": true
+        }
+    },
+    {
+        "name": "virtual-infrastructure",
+        "config": {
+            "context": "infrastructure",
+            "image": "ghcr.io/salasberryfin/cluster-api-virtual-infrastructure:dev",
+            "live_reload_deps": [
+                "main.go",
+                "go.mod",
+                "go.sum",
+                "api",
+                "internal",
+                "pkg",
+                "../pkg"
+            ],
+            "label": "CAPVIRTINFRA",
+            "kustomize_config": true
+        }
+    }
+]
