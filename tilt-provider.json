@@ -6,12 +6,10 @@
             "image": "ghcr.io/salasberryfin/cluster-api-virtual-control-plane:dev",
             "live_reload_deps": [
                 "main.go",
-                "go.mod",
-                "go.sum",
-                "api",
-                "internal",
-                "pkg",
-                "../pkg"
+                "../api",
+                "../internal",
+                "../go.mod",
+                "../go.sum"
             ],
             "label": "CAPVIRT",
             "kustomize_config": true
@@ -24,12 +22,10 @@
             "image": "ghcr.io/salasberryfin/cluster-api-virtual-infrastructure:dev",
             "live_reload_deps": [
                 "main.go",
-                "go.mod",
-                "go.sum",
-                "api",
-                "internal",
-                "pkg",
-                "../pkg"
+                "../api",
+                "../internal",
+                "../go.mod",
+                "../go.sum"
             ],
             "label": "CAPVIRTINFRA",
             "kustomize_config": true
