@@ -98,7 +98,7 @@ type VirtualClusterInitializationStatus struct {
 	// Provisioned indicates whether the VirtualCluster has been fully provisioned.
 	// This is part of the CAPI contract.
 	// +optional
-	Provisioned bool `json:"initialized,omitempty"`
+	Provisioned bool `json:"provisioned,omitempty"`
 }
 
 // APIEndpoint represents a reachable Kubernetes API endpoint.
