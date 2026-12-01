@@ -1,5 +1,10 @@
-# Image URL to use all building/pushing image targets
-IMG ?= controller:latest
+# Image URLs for each provider. This project ships two providers, each with
+# its own controller and image (like kubeadm bootstrap/control-plane):
+#   - controlplane    -> VirtualClusterControlPlane controller
+#   - infrastructure  -> VirtualCluster controller
+REGISTRY ?= ghcr.io/salasberryfin
+CONTROLPLANE_IMG ?= $(REGISTRY)/cluster-api-virtual-controlplane:dev
+INFRASTRUCTURE_IMG ?= $(REGISTRY)/cluster-api-virtual-infrastructure:dev
 # YEAR defines the year value used for substituting the YEAR placeholder in the boilerplate header.
 YEAR ?= $(shell date +%Y)
 
@@ -198,7 +203,7 @@ setup-test-e2e: ## Set up a Kind cluster for e2e tests if it does not exist
 	esac
 
 .PHONY: test-e2e
-test-e2e: setup-test-e2e manifests generate fmt vet ## Run the e2e tests. Expected an isolated environment using Kind.
+test-e2e: setup-test-e2e generate-manifests generate fmt vet ## Run the e2e tests. Expected an isolated environment using Kind.
 	KIND=$(KIND) KIND_CLUSTER=$(KIND_CLUSTER) go test -tags=e2e ./test/e2e/ -v -ginkgo.v
 	$(MAKE) cleanup-test-e2e
 
@@ -220,26 +225,49 @@ lint-config: golangci-lint ## Verify golangci-lint linter configuration
 
 ##@ Build
 
-.PHONY: build
-build: manifests generate fmt vet ## Build manager binary.
-	go build -o bin/manager cmd/main.go
+ALL_MANAGERS = virtual-control-plane virtual-infrastructure
 
-.PHONY: run
-run: manifests generate fmt vet ## Run a controller from your host.
-	go run ./cmd/main.go
+.PHONY: build
+build: generate-manifests generate fmt vet ## Build both provider manager binaries.
+	$(MAKE) $(addprefix build-,$(ALL_MANAGERS))
+
+.PHONY: build-virtual-control-plane
+build-virtual-control-plane: ## Build the control plane provider manager binary.
+	go build -o bin/controlplane-manager ./controlplane
+
+.PHONY: build-virtual-infrastructure
+build-virtual-infrastructure: ## Build the infrastructure provider manager binary.
+	go build -o bin/infrastructure-manager ./infrastructure
+
+.PHONY: run-virtual-control-plane
+run-virtual-control-plane: generate-manifests generate fmt vet ## Run the control plane provider from your host.
+	go run ./controlplane
+
+.PHONY: run-virtual-infrastructure
+run-virtual-infrastructure: generate-manifests generate fmt vet ## Run the infrastructure provider from your host.
+	go run ./infrastructure
 
 # If you wish to build the manager image targeting other platforms you can use the --platform flag.
 # (i.e. docker build --platform linux/arm64). However, you must enable docker buildKit for it.
 # More info: https://docs.docker.com/develop/develop-images/build_enhancements/
 # Override BASE_IMAGE to build from another registry, e.g.
-# make docker-build IMG=<img> BASE_IMAGE=docker.io/library/golang:1.26
+# make docker-build-controlplane BASE_IMAGE=docker.io/library/golang:1.26
 .PHONY: docker-build
-docker-build: ## Build docker image with the manager.
-	$(CONTAINER_TOOL) build $(if $(BASE_IMAGE),--build-arg BASE_IMAGE=$(BASE_IMAGE)) -t ${IMG} .
+docker-build: ## Build docker images for both providers.
+	$(MAKE) docker-build-virtual-control-plane docker-build-virtual-infrastructure
+
+.PHONY: docker-build-virtual-control-plane
+docker-build-virtual-control-plane: ## Build the control plane provider image.
+	$(CONTAINER_TOOL) build $(if $(BASE_IMAGE),--build-arg BASE_IMAGE=$(BASE_IMAGE)) --build-arg package=./controlplane -t ${CONTROLPLANE_IMG} .
+
+.PHONY: docker-build-virtual-infrastructure
+docker-build-virtual-infrastructure: ## Build the infrastructure provider image.
+	$(CONTAINER_TOOL) build $(if $(BASE_IMAGE),--build-arg BASE_IMAGE=$(BASE_IMAGE)) --build-arg package=./infrastructure -t ${INFRASTRUCTURE_IMG} .
 
 .PHONY: docker-push
-docker-push: ## Push docker image with the manager.
-	$(CONTAINER_TOOL) push ${IMG}
+docker-push: ## Push both provider images.
+	$(CONTAINER_TOOL) push ${CONTROLPLANE_IMG}
+	$(CONTAINER_TOOL) push ${INFRASTRUCTURE_IMG}
 
 # PLATFORMS defines the target platforms for the manager image be built to provide support to multiple
 # architectures. (i.e. make docker-buildx IMG=myregistry/mypoperator:0.0.1). To use this option you need to:
@@ -249,20 +277,21 @@ docker-push: ## Push docker image with the manager.
 # To adequately provide solutions that are compatible with multiple platforms, you should consider using this option.
 PLATFORMS ?= linux/arm64,linux/amd64,linux/s390x,linux/ppc64le
 .PHONY: docker-buildx
-docker-buildx: ## Build and push docker image for the manager for cross-platform support
+docker-buildx: ## Build and push docker images for both providers for cross-platform support
 	# copy existing Dockerfile and insert --platform=${BUILDPLATFORM} into Dockerfile.cross, and preserve the original Dockerfile
 	sed -e '1 s/\(^FROM\)/FROM --platform=\$$\{BUILDPLATFORM\}/; t' -e ' 1,// s//FROM --platform=\$$\{BUILDPLATFORM\}/' Dockerfile > Dockerfile.cross
 	- $(CONTAINER_TOOL) buildx create --name cluster-api-provider-virtual-builder
 	$(CONTAINER_TOOL) buildx use cluster-api-provider-virtual-builder
-	- $(CONTAINER_TOOL) buildx build --push --platform=$(PLATFORMS) $(if $(BASE_IMAGE),--build-arg BASE_IMAGE=$(BASE_IMAGE)) --tag ${IMG} -f Dockerfile.cross .
+	- $(CONTAINER_TOOL) buildx build --push --platform=$(PLATFORMS) $(if $(BASE_IMAGE),--build-arg BASE_IMAGE=$(BASE_IMAGE)) --build-arg package=./controlplane --tag ${CONTROLPLANE_IMG} -f Dockerfile.cross .
+	- $(CONTAINER_TOOL) buildx build --push --platform=$(PLATFORMS) $(if $(BASE_IMAGE),--build-arg BASE_IMAGE=$(BASE_IMAGE)) --build-arg package=./infrastructure --tag ${INFRASTRUCTURE_IMG} -f Dockerfile.cross .
 	- $(CONTAINER_TOOL) buildx rm cluster-api-provider-virtual-builder
 	rm Dockerfile.cross
 
 .PHONY: build-installer
-build-installer: manifests generate kustomize ## Generate a consolidated YAML with CRDs and deployment.
+build-installer: generate-manifests generate kustomize ## Generate a consolidated YAML with CRDs and deployments for both providers.
 	mkdir -p dist
-	cd config/manager && "$(KUSTOMIZE)" edit set image controller=${IMG}
-	"$(KUSTOMIZE)" build config/default > dist/install.yaml
+	"$(KUSTOMIZE)" build controlplane/config/default > dist/install.yaml
+	"$(KUSTOMIZE)" build infrastructure/config/default >> dist/install.yaml
 
 ##@ Deployment
 
@@ -271,23 +300,24 @@ ifndef ignore-not-found
 endif
 
 .PHONY: install
-install: manifests kustomize ## Install CRDs into the K8s cluster specified in ~/.kube/config.
-	@out="$$( "$(KUSTOMIZE)" build config/crd 2>/dev/null || true )"; \
+install: generate-manifests kustomize ## Install CRDs for both providers into the K8s cluster specified in ~/.kube/config.
+	@out="$$( "$(KUSTOMIZE)" build controlplane/config/crd infrastructure/config/crd 2>/dev/null || true )"; \
 	if [ -n "$$out" ]; then echo "$$out" | "$(KUBECTL)" apply -f -; else echo "No CRDs to install; skipping."; fi
 
 .PHONY: uninstall
-uninstall: manifests kustomize ## Uninstall CRDs from the K8s cluster specified in ~/.kube/config. Call with ignore-not-found=true to ignore resource not found errors during deletion.
-	@out="$$( "$(KUSTOMIZE)" build config/crd 2>/dev/null || true )"; \
+uninstall: generate-manifests kustomize ## Uninstall CRDs for both providers. Call with ignore-not-found=true to ignore resource not found errors during deletion.
+	@out="$$( "$(KUSTOMIZE)" build controlplane/config/crd infrastructure/config/crd 2>/dev/null || true )"; \
 	if [ -n "$$out" ]; then echo "$$out" | "$(KUBECTL)" delete --ignore-not-found=$(ignore-not-found) -f -; else echo "No CRDs to delete; skipping."; fi
 
 .PHONY: deploy
-deploy: manifests kustomize ## Deploy controller to the K8s cluster specified in ~/.kube/config.
-	cd config/manager && "$(KUSTOMIZE)" edit set image controller=${IMG}
-	"$(KUSTOMIZE)" build config/default | "$(KUBECTL)" apply -f -
+deploy: generate-manifests kustomize ## Deploy both providers to the K8s cluster specified in ~/.kube/config.
+	"$(KUSTOMIZE)" build controlplane/config/default | "$(KUBECTL)" apply -f -
+	"$(KUSTOMIZE)" build infrastructure/config/default | "$(KUBECTL)" apply -f -
 
 .PHONY: undeploy
-undeploy: kustomize ## Undeploy controller from the K8s cluster specified in ~/.kube/config. Call with ignore-not-found=true to ignore resource not found errors during deletion.
-	"$(KUSTOMIZE)" build config/default | "$(KUBECTL)" delete --ignore-not-found=$(ignore-not-found) -f -
+undeploy: kustomize ## Undeploy both providers. Call with ignore-not-found=true to ignore resource not found errors during deletion.
+	"$(KUSTOMIZE)" build controlplane/config/default | "$(KUBECTL)" delete --ignore-not-found=$(ignore-not-found) -f -
+	"$(KUSTOMIZE)" build infrastructure/config/default | "$(KUBECTL)" delete --ignore-not-found=$(ignore-not-found) -f -
 
 ##@ Dependencies
 

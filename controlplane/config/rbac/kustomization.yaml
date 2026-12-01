@@ -25,7 +25,4 @@ resources:
 - controlplane_virtualclustercontrolplane_admin_role.yaml
 - controlplane_virtualclustercontrolplane_editor_role.yaml
 - controlplane_virtualclustercontrolplane_viewer_role.yaml
-- virtualcluster_admin_role.yaml
-- virtualcluster_editor_role.yaml
-- virtualcluster_viewer_role.yaml
 
