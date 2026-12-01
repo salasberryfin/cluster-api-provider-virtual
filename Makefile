@@ -3,6 +3,35 @@ IMG ?= controller:latest
 # YEAR defines the year value used for substituting the YEAR placeholder in the boilerplate header.
 YEAR ?= $(shell date +%Y)
 
+# List of provider modules
+ALL_GENERATE_MODULES = virtual-infrastructure virtual-control-plane
+
+# Directories
+ROOT_DIR:=$(shell dirname $(realpath $(firstword $(MAKEFILE_LIST))))
+# Folders where generated code is placed
+CAPVIRT_DIR := controlplane
+CAPVIRTINFRA_DIR := infrastructure
+# Project tools dir
+BIN_DIR := bin
+TOOLS_DIR := hack/tools
+TOOLS_BIN_DIR := $(abspath $(TOOLS_DIR)/$(BIN_DIR))
+
+# controller-gen
+CONTROLLER_GEN_VER := v0.17.3
+CONTROLLER_GEN_BIN := controller-gen
+CONTROLLER_GEN := $(abspath $(TOOLS_BIN_DIR)/$(CONTROLLER_GEN_BIN)-$(CONTROLLER_GEN_VER))
+CONTROLLER_GEN_PKG := sigs.k8s.io/controller-tools/cmd/controller-gen
+
+# conversion-gen
+CONVERSION_GEN_VER := v0.37.1
+CONVERSION_GEN_BIN := conversion-gen
+# We are intentionally using the binary without version suffix, to avoid the version
+# in generated files.
+CONVERSION_GEN := $(abspath $(TOOLS_BIN_DIR)/$(CONVERSION_GEN_BIN))
+CONVERSION_GEN_PKG := k8s.io/code-generator/cmd/conversion-gen
+
+GO_INSTALL := ./scripts/go-install.sh
+
 # Get the currently used golang install path (in GOPATH/bin, unless GOBIN is set)
 ifeq (,$(shell go env GOBIN))
 GOBIN=$(shell go env GOPATH)/bin
@@ -43,13 +72,96 @@ help: ## Display this help.
 
 ##@ Development
 
-.PHONY: manifests
-manifests: controller-gen ## Generate WebhookConfiguration, ClusterRole and CustomResourceDefinition objects.
-	"$(CONTROLLER_GEN)" rbac:roleName=manager-role crd webhook paths="./..." output:crd:artifacts:config=config/crd/bases
-
 .PHONY: generate
-generate: controller-gen ## Generate code containing DeepCopy, DeepCopyInto, and DeepCopyObject method implementations.
-	"$(CONTROLLER_GEN)" object:headerFile="hack/boilerplate.go.txt",year=$(YEAR) paths="./..."
+generate: $(CONTROLLER_GEN) ## Run all generate-manifests-*, generate-go-deepcopy-* targets
+	$(MAKE) generate-modules generate-manifests generate-go-deepcopy generate-go-conversions
+
+.PHONY: generate-manifests
+generate-manifests:
+	$(MAKE) $(addprefix generate-manifests-,$(ALL_GENERATE_MODULES))
+
+.PHONY: generate-manifests-virtual-control-plane
+generate-manifests-virtual-control-plane: $(CONTROLLER_GEN)
+	$(MAKE) clean-generated-yaml SRC_DIRS="./controlplane/config/crd/bases"
+	$(CONTROLLER_GEN) \
+		object:headerFile="./hack/boilerplate.go.txt",year=$(YEAR) \
+		paths=./api/controlplane/... \
+		paths=./internal/controller/controlplane/... \
+		crd:crdVersions=v1 \
+		rbac:roleName=manager-role \
+		output:crd:dir=./controlplane/config/crd/bases \
+		output:rbac:dir=./controlplane/config/rbac \
+		output:webhook:dir=./controlplane/config/webhook \
+		webhook
+
+.PHONY: generate-manifests-virtual-infrastructure
+generate-manifests-virtual-infrastructure: $(CONTROLLER_GEN)
+	$(MAKE) clean-generated-yaml SRC_DIRS="./infrastructure/config/crd/bases"
+	$(CONTROLLER_GEN) \
+		object:headerFile="./hack/boilerplate.go.txt",year=$(YEAR) \
+		paths=./api/infrastructure/... \
+		paths=./internal/controller/infrastructure/... \
+		crd:crdVersions=v1 \
+		rbac:roleName=manager-role \
+		output:crd:dir=./infrastructure/config/crd/bases \
+		output:rbac:dir=./infrastructure/config/rbac \
+		output:webhook:dir=./infrastructure/config/webhook \
+		webhook
+
+.PHONY: generate-modules
+generate-modules: ## Run go mod tidy to ensure modules are up to date
+	go mod tidy
+
+.PHONY: generate-go-deepcopy
+generate-go-deepcopy:  ## Run all generate-go-deepcopy-* targets
+	$(MAKE) $(addprefix generate-go-deepcopy-,$(ALL_GENERATE_MODULES))
+
+.PHONY: generate-go-deepcopy-virtual-infrastructure
+generate-go-deepcopy-virtual-infrastructure: $(CONTROLLER_GEN) ## Generate deepcopy go code for infrastructure provider
+	$(MAKE) clean-generated-deepcopy SRC_DIRS="./api/infrastructure"
+	$(CONTROLLER_GEN) \
+		object:headerFile="./hack/boilerplate.go.txt",year=$(YEAR) \
+		paths=./api/infrastructure/...
+
+.PHONY: generate-go-deepcopy-virtual-control-plane
+generate-go-deepcopy-virtual-control-plane: $(CONTROLLER_GEN) ## Generate deepcopy go code for control plane provider
+	$(MAKE) clean-generated-deepcopy SRC_DIRS="./api/controlplane"
+	$(CONTROLLER_GEN) \
+		object:headerFile="./hack/boilerplate.go.txt",year=$(YEAR) \
+		paths=./api/controlplane/...
+
+
+.PHONY: generate-go-conversions
+generate-go-conversions: ## Run all generate-go-conversions-* targets
+	$(MAKE) $(addprefix generate-go-conversions-,$(ALL_GENERATE_MODULES))
+
+.PHONY: generate-go-conversions-virtual-infrastructure
+generate-go-conversions-virtual-infrastructure: $(CONVERSION_GEN) ## Generate conversions go code for the infrastructure provider
+	$(MAKE) clean-generated-conversions SRC_DIRS="./api/infrastructure/v1alpha1"
+	$(CONVERSION_GEN) \
+		--output-file=zz_generated.conversion.go $(ROOT_DIR)/$(CAPVIRTINFRA_DIR) \
+		--go-header-file=./hack/boilerplate.go.txt \
+		./api/infrastructure/v1alpha1
+
+.PHONY: generate-go-conversions-virtual-control-plane
+generate-go-conversions-virtual-control-plane: $(CONVERSION_GEN) ## Generate conversions go code for the control plane provider
+	$(MAKE) clean-generated-conversions SRC_DIRS="./api/controlplane/v1alpha1"
+	$(CONVERSION_GEN) \
+		--output-file=zz_generated.conversion.go $(ROOT_DIR)/$(CAPVIRT_DIR) \
+		--go-header-file=./hack/boilerplate.go.txt \
+		./api/controlplane/v1alpha1
+
+.PHONY: clean-generated-yaml
+clean-generated-yaml: ## Remove files generated by conversion-gen from the mentioned dirs. Example SRC_DIRS="./api/v1alpha4"
+	(IFS=','; for i in $(SRC_DIRS); do find $$i -type f -name '*.yaml' -exec rm -f {} \;; done)
+
+.PHONY: clean-generated-deepcopy
+clean-generated-deepcopy: ## Remove files generated by conversion-gen from the mentioned dirs. Example SRC_DIRS="./api/v1alpha4"
+	(IFS=','; for i in $(SRC_DIRS); do find $$i -type f -name 'zz_generated.deepcopy*' -exec rm -f {} \;; done)
+
+.PHONY: clean-generated-conversions
+clean-generated-conversions: ## Remove files generated by conversion-gen from the mentioned dirs. Example SRC_DIRS="./api/v1alpha4"
+	(IFS=','; for i in $(SRC_DIRS); do find $$i -type f -name 'zz_generated.conversion*' -exec rm -f {} \;; done)
 
 .PHONY: fmt
 fmt: ## Run go fmt against code.
@@ -60,7 +172,7 @@ vet: ## Run go vet against code.
 	go vet ./...
 
 .PHONY: test
-test: manifests generate fmt vet setup-envtest ## Run tests.
+test: generate fmt vet setup-envtest ## Run tests.
 	KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" go test $$(go list ./... | grep -v /e2e) -coverprofile cover.out
 
 # TODO(user): To use a different vendor for e2e tests, modify the setup under 'tests/e2e'.
@@ -212,10 +324,21 @@ kustomize: $(KUSTOMIZE) ## Download kustomize locally if necessary.
 $(KUSTOMIZE): $(LOCALBIN)
 	$(call go-install-tool,$(KUSTOMIZE),sigs.k8s.io/kustomize/kustomize/v5,$(KUSTOMIZE_VERSION))
 
-.PHONY: controller-gen
-controller-gen: $(CONTROLLER_GEN) ## Download controller-gen locally if necessary.
-$(CONTROLLER_GEN): $(LOCALBIN)
-	$(call go-install-tool,$(CONTROLLER_GEN),sigs.k8s.io/controller-tools/cmd/controller-gen,$(CONTROLLER_TOOLS_VERSION))
+.PHONY: $(CONTROLLER_GEN_BIN)
+$(CONTROLLER_GEN_BIN): $(CONTROLLER_GEN) ## Build a local copy of controller-gen.
+
+.PHONY: $(CONVERSION_GEN_BIN)
+$(CONVERSION_GEN_BIN): $(CONVERSION_GEN) ## Build a local copy of conversion-gen.
+
+.PHONY: $(KUSTOMIZE_BIN)
+$(KUSTOMIZE_BIN): $(KUSTOMIZE) ## Build a local copy of kustomize.
+
+.PHONY: $(CONVERSION_GEN)
+$(CONVERSION_GEN): # Build conversion-gen from tools folder.
+	GOBIN=$(TOOLS_BIN_DIR) $(GO_INSTALL) $(CONVERSION_GEN_PKG) $(CONVERSION_GEN_BIN) $(CONVERSION_GEN_VER)
+
+$(CONTROLLER_GEN): # Build controller-gen from tools folder.
+	GOBIN=$(TOOLS_BIN_DIR) $(GO_INSTALL) $(CONTROLLER_GEN_PKG) $(CONTROLLER_GEN_BIN) $(CONTROLLER_GEN_VER)
 
 .PHONY: setup-envtest
 setup-envtest: envtest ## Download the binaries required for ENVTEST in the local bin directory.
