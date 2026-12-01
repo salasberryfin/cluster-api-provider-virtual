@@ -46,6 +46,7 @@ const (
 // This is required to satisfy the CAPI contract but it is not used to provisioning actual infrastructure.
 type VirtualClusterSpec struct {
 	// ControlPlaneEndpoint is the endpoint used to communicate with the control plane of the VirtualCluster.
+	// +optional
 	ControlPlaneEndpoint APIEndpoint `json:"controlPlaneEndpoint,omitempty"`
 }
 
