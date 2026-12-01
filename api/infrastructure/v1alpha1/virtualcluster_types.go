@@ -24,6 +24,11 @@ import (
 )
 
 const (
+	// VirtualClusterFinalizer is the finalizer used by the VirtualCluster controller to clean up resources.
+	VirtualClusterFinalizer = "virtualcluster.infrastructure.cluster.x-k8s.io"
+)
+
+const (
 	// VirtualClusterReadyCondition is true when the VirtualCluster is fully provisioned and ready.
 	VirtualClusterReadyCondition = clusterv1.ReadyCondition
 
@@ -98,7 +103,7 @@ type VirtualClusterInitializationStatus struct {
 	// Provisioned indicates whether the VirtualCluster has been fully provisioned.
 	// This is part of the CAPI contract.
 	// +optional
-	Provisioned bool `json:"provisioned,omitempty"`
+	Provisioned *bool `json:"provisioned,omitempty"`
 }
 
 // APIEndpoint represents a reachable Kubernetes API endpoint.
