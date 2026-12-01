@@ -176,9 +176,14 @@ fmt: ## Run go fmt against code.
 vet: ## Run go vet against code.
 	go vet ./...
 
+# GINKGO_FOCUS optionally narrows the test run to matching Ginkgo specs,
+# e.g. make test GINKGO_FOCUS="VirtualCluster Controller"
+GINKGO_FOCUS ?=
+GINKGO_ARGS := $(if $(GINKGO_FOCUS),-args -ginkgo.focus="$(GINKGO_FOCUS)",)
+
 .PHONY: test
-test: generate fmt vet setup-envtest ## Run tests.
-	KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" go test $$(go list ./... | grep -v /e2e) -coverprofile cover.out
+test: generate fmt vet setup-envtest ## Run tests. Optional: GINKGO_FOCUS="..." to run matching specs only.
+	KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" go test $$(go list ./... | grep -v /e2e) -coverprofile cover.out $(GINKGO_ARGS)
 
 # TODO(user): To use a different vendor for e2e tests, modify the setup under 'tests/e2e'.
 # The default setup assumes Kind is pre-installed and builds/loads the Manager Docker image locally.
