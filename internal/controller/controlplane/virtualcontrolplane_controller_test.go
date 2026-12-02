@@ -26,6 +26,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	controlplanev1alpha1 "github.com/salasberryfin/cluster-api-provider-virtual/api/controlplane/v1alpha1"
+	"github.com/salasberryfin/cluster-api-provider-virtual/internal/engines"
 )
 
 var _ = Describe("VirtualControlPlane Controller", func() {
@@ -69,6 +70,8 @@ var _ = Describe("VirtualControlPlane Controller", func() {
 			controllerReconciler := &VirtualControlPlaneReconciler{
 				Client: k8sClient,
 				Scheme: k8sClient.Scheme(),
+				// TODO: set the correct engine here
+				Engines: map[string]engines.Engine{},
 			}
 
 			_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{

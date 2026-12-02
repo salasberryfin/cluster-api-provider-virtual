@@ -34,8 +34,8 @@ import (
 // VirtualControlPlaneReconciler reconciles a VirtualControlPlane object
 type VirtualControlPlaneReconciler struct {
 	client.Client
-	Scheme *runtime.Scheme
-	Engine engines.Engine
+	Scheme  *runtime.Scheme
+	Engines map[string]engines.Engine
 }
 
 // +kubebuilder:rbac:groups=controlplane.cluster.x-k8s.io,resources=virtualcontrolplanes,verbs=get;list;watch;create;update;patch;delete
@@ -72,6 +72,30 @@ func (r *VirtualControlPlaneReconciler) Reconcile(ctx context.Context, req ctrl.
 	if added, err := finalizers.EnsureFinalizer(ctx, r.Client, virtualControlPlane, controlplanev1alpha1.VirtualControlPlaneFinalizer); err != nil || added {
 		return ctrl.Result{}, err
 	}
+
+	engineName := virtualControlPlane.Spec.Engine.Name
+	if !virtualControlPlane.DeletionTimestamp.IsZero() {
+		err := r.Engines[engineName].Uninstall(ctx, *controlPlane)
+		if err != nil {
+			log.Error(err, "Failed to uninstall virtual control plane", "engine", engineName)
+
+			return ctrl.Result{}, err
+		}
+
+		return r.reconcileDelete(ctx, virtualControlPlane)
+	}
+
+	return r.reconcileNormal(ctx, virtualControlPlane)
+}
+
+// TODO: implement reconcileNormal
+func (r *VirtualControlPlaneReconciler) reconcileNormal(ctx context.Context, virtualControlPlane *controlplanev1alpha1.VirtualControlPlane) (ctrl.Result, error) {
+	return ctrl.Result{}, nil
+}
+
+// TODO: implement reconcileDelete for VirtualControlPlane
+func (r *VirtualControlPlaneReconciler) reconcileDelete(ctx context.Context, virtualControlPlane *controlplanev1alpha1.VirtualControlPlane) (ctrl.Result, error) {
+	// TODO: delete finalizer first
 
 	return ctrl.Result{}, nil
 }

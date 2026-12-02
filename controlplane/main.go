@@ -37,6 +37,9 @@ import (
 
 	controlplanev1alpha1 "github.com/salasberryfin/cluster-api-provider-virtual/api/controlplane/v1alpha1"
 	controlplanecontroller "github.com/salasberryfin/cluster-api-provider-virtual/internal/controller/controlplane"
+	"github.com/salasberryfin/cluster-api-provider-virtual/internal/engines"
+	"github.com/salasberryfin/cluster-api-provider-virtual/internal/engines/vcluster"
+	"k8s.io/client-go/rest"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -158,7 +161,9 @@ func main() {
 		metricsServerOptions.KeyName = metricsCertKey
 	}
 
-	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
+	restCfg := ctrl.GetConfigOrDie()
+
+	mgr, err := ctrl.NewManager(restCfg, ctrl.Options{
 		Scheme:                 scheme,
 		Metrics:                metricsServerOptions,
 		WebhookServer:          webhookServer,
@@ -182,9 +187,13 @@ func main() {
 		os.Exit(1)
 	}
 
+	// initially only 'vcluster' is supported as an engine.
+	activeEngines := setVirtualClusterEngines(restCfg)
+
 	if err := (&controlplanecontroller.VirtualControlPlaneReconciler{
-		Client: mgr.GetClient(),
-		Scheme: mgr.GetScheme(),
+		Client:  mgr.GetClient(),
+		Scheme:  mgr.GetScheme(),
+		Engines: activeEngines,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "controlplane-virtualcontrolplane")
 		os.Exit(1)
@@ -205,4 +214,12 @@ func main() {
 		setupLog.Error(err, "Failed to run manager")
 		os.Exit(1)
 	}
+}
+
+func setVirtualClusterEngines(config *rest.Config) map[string]engines.Engine {
+	virtualClusterEngines := make(map[string]engines.Engine)
+
+	virtualClusterEngines["vcluster"] = vcluster.New(config, vcluster.VClusterHelmRepository)
+
+	return virtualClusterEngines
 }
