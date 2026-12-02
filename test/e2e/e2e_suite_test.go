@@ -23,6 +23,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"testing"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -34,8 +36,8 @@ import (
 var (
 	// provider images to be built and loaded for testing; they match the
 	// images referenced by each provider's config/default/manager_image_patch.yaml.
-	controlPlaneImage     = "ghcr.io/salasberryfin/cluster-api-virtual-controlplane:dev"
-	infrastructureImage   = "ghcr.io/salasberryfin/cluster-api-virtual-infrastructure:dev"
+	controlPlaneImage   = "ghcr.io/salasberryfin/cluster-api-virtual-control-plane:dev"
+	infrastructureImage = "ghcr.io/salasberryfin/cluster-api-virtual-infrastructure:dev"
 	// shouldCleanupCertManager tracks whether CertManager was installed by this suite.
 	shouldCleanupCertManager = false
 )
@@ -58,19 +60,42 @@ var _ = BeforeSuite(func() {
 	_, err := utils.Run(cmd)
 	ExpectWithOffset(1, err).NotTo(HaveOccurred(), "Failed to build the provider images")
 
-	// TODO(user): If you want to change the e2e test vendor from Kind,
-	// ensure the image is built and available, then remove the following block.
 	By("loading the provider images on Kind")
 	ExpectWithOffset(1, utils.LoadImageToKindClusterWithName(controlPlaneImage)).NotTo(HaveOccurred(), "Failed to load the control plane image into Kind")
 	ExpectWithOffset(1, utils.LoadImageToKindClusterWithName(infrastructureImage)).NotTo(HaveOccurred(), "Failed to load the infrastructure image into Kind")
 
 	configureKubectlKubeRC()
-	setupCertManager()
+	initManagementCluster()
 })
 
-var _ = AfterSuite(func() {
-	teardownCertManager()
-})
+// initManagementCluster installs CAPI and the virtual providers into the
+// management cluster with clusterctl, using the static clusterctl config in
+// test/e2e/data/clusterctl.yaml (CAPV_REPO is set to this repository's path).
+// The provider components are regenerated from the current repository state
+// first, so the e2e always tests what is actually in the repo.
+func initManagementCluster() {
+	By("initializing the management cluster with clusterctl")
+
+	_, thisFile, _, _ := runtime.Caller(0)
+	repoRoot, err := filepath.Abs(filepath.Join(filepath.Dir(thisFile), "..", ".."))
+	ExpectWithOffset(1, err).NotTo(HaveOccurred())
+	ExpectWithOffset(1, os.Setenv("CAPV_REPO", repoRoot)).To(Succeed())
+
+	By("regenerating provider components from the current repository state")
+	_, err = utils.Run(exec.Command("make", "generate-e2e-data"))
+	ExpectWithOffset(1, err).NotTo(HaveOccurred(), "Failed to generate e2e provider components")
+
+	clusterctlBin := os.Getenv("CLUSTERCTL")
+	ExpectWithOffset(1, clusterctlBin).NotTo(BeEmpty(), "CLUSTERCTL env var must point to the clusterctl binary (run via `make test-e2e`)")
+
+	cmd := exec.Command(clusterctlBin, "init",
+		"--config", filepath.Join(repoRoot, "test", "e2e", "data", "clusterctl.yaml"),
+		"--infrastructure", "virtual",
+		"--control-plane", "virtual",
+	)
+	_, err = utils.Run(cmd)
+	ExpectWithOffset(1, err).NotTo(HaveOccurred(), "Failed to initialize the management cluster with clusterctl")
+}
 
 // Disable kubectl kuberc by default for test isolation.
 // This prevents local kubectl configurations from affecting test behavior.

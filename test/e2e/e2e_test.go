@@ -54,51 +54,12 @@ const metricsRoleBindingName = "cluster-api-provider-virtual-metrics-binding"
 var _ = Describe("Manager", Ordered, func() {
 	var controllerPodName string
 
-	// Before running the tests, set up the environment by creating the namespace,
-	// enforce the restricted security policy to the namespace, installing CRDs,
-	// and deploying the controller.
-	BeforeAll(func() {
-		By("creating manager namespaces")
-		for _, ns := range []string{controlPlaneNamespace, infrastructureNamespace} {
-			cmd := exec.Command("kubectl", "create", "ns", ns)
-			_, err := utils.Run(cmd)
-			Expect(err).NotTo(HaveOccurred(), "Failed to create namespace %s", ns)
-
-			By("labeling the namespace to enforce the restricted security policy")
-			cmd = exec.Command("kubectl", "label", "--overwrite", "ns", ns,
-				"pod-security.kubernetes.io/enforce=restricted")
-			_, err = utils.Run(cmd)
-			Expect(err).NotTo(HaveOccurred(), "Failed to label namespace %s with restricted policy", ns)
-		}
-
-		By("installing CRDs")
-		cmd := exec.Command("make", "install")
-		_, err := utils.Run(cmd)
-		Expect(err).NotTo(HaveOccurred(), "Failed to install CRDs")
-
-		By("deploying the controller-managers")
-		cmd = exec.Command("make", "deploy")
-		_, err = utils.Run(cmd)
-		Expect(err).NotTo(HaveOccurred(), "Failed to deploy the controller-managers")
-	})
-
-	// After all tests have been executed, clean up by undeploying the controller, uninstalling CRDs,
-	// and deleting the namespace.
+	// The management cluster is provisioned by clusterctl in the suite's
+	// BeforeSuite, so there is nothing to set up here. The whole kind cluster
+	// is torn down by `make cleanup-test-e2e`.
 	AfterAll(func() {
 		By("cleaning up the curl pod for metrics")
 		cmd := exec.Command("kubectl", "delete", "pod", "curl-metrics", "-n", namespace)
-		_, _ = utils.Run(cmd)
-
-		By("undeploying the controller-manager")
-		cmd = exec.Command("make", "undeploy")
-		_, _ = utils.Run(cmd)
-
-		By("uninstalling CRDs")
-		cmd = exec.Command("make", "uninstall")
-		_, _ = utils.Run(cmd)
-
-		By("removing manager namespaces")
-		cmd = exec.Command("kubectl", "delete", "ns", controlPlaneNamespace, infrastructureNamespace)
 		_, _ = utils.Run(cmd)
 	})
 
@@ -150,7 +111,7 @@ var _ = Describe("Manager", Ordered, func() {
 
 	Context("Manager", func() {
 		It("should run successfully", func() {
-			By("validating that the controller-manager pods are running as expected")
+			By("validating that the infrastructure/control-plane controller pods are running as expected")
 			verifyControllerUp := func(g Gomega) {
 				for _, ns := range []string{controlPlaneNamespace, infrastructureNamespace} {
 					By("getting the name of the controller-manager pod in " + ns)

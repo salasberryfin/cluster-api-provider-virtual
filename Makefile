@@ -208,8 +208,8 @@ setup-test-e2e: ## Set up a Kind cluster for e2e tests if it does not exist
 	esac
 
 .PHONY: test-e2e
-test-e2e: setup-test-e2e generate-manifests generate fmt vet ## Run the e2e tests. Expected an isolated environment using Kind.
-	KIND=$(KIND) KIND_CLUSTER=$(KIND_CLUSTER) go test -tags=e2e ./test/e2e/ -v -ginkgo.v
+test-e2e: setup-test-e2e generate-manifests generate fmt vet clusterctl ## Run the e2e tests. Expected an isolated environment using Kind.
+	KIND=$(KIND) KIND_CLUSTER=$(KIND_CLUSTER) CLUSTERCTL=$(CLUSTERCTL) go test -tags=e2e ./test/e2e/ -v -ginkgo.v
 	$(MAKE) cleanup-test-e2e
 
 .PHONY: cleanup-test-e2e
@@ -374,6 +374,21 @@ $(CONVERSION_GEN): # Build conversion-gen from tools folder.
 
 $(CONTROLLER_GEN): # Build controller-gen from tools folder.
 	GOBIN=$(TOOLS_BIN_DIR) $(GO_INSTALL) $(CONTROLLER_GEN_PKG) $(CONTROLLER_GEN_BIN) $(CONTROLLER_GEN_VER)
+
+# clusterctl binary used by the e2e suite to initialize the management cluster.
+CLUSTERCTL_VERSION ?= v1.14.4
+CLUSTERCTL ?= $(LOCALBIN)/clusterctl-$(CLUSTERCTL_VERSION)
+
+.PHONY: generate-e2e-data
+generate-e2e-data: kustomize ## Regenerate the committed clusterctl local repository used by the e2e tests.
+	"$(KUSTOMIZE)" build controlplane/config/default > test/e2e/data/repository/control-plane-virtual/v0.0.1/components.yaml
+	"$(KUSTOMIZE)" build infrastructure/config/default > test/e2e/data/repository/infrastructure-virtual/v0.0.1/components.yaml
+
+.PHONY: clusterctl
+clusterctl: $(CLUSTERCTL) ## Download clusterctl locally if necessary.
+$(CLUSTERCTL): $(LOCALBIN)
+	curl -sSL -o $(CLUSTERCTL) https://github.com/kubernetes-sigs/cluster-api/releases/download/$(CLUSTERCTL_VERSION)/clusterctl-linux-amd64
+	chmod +x $(CLUSTERCTL)
 
 .PHONY: setup-envtest
 setup-envtest: envtest ## Download the binaries required for ENVTEST in the local bin directory.
