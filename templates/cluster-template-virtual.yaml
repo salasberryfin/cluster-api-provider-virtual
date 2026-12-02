@@ -1,0 +1,43 @@
+# Sample template to create a basic virtual cluster using the vcluster engine.
+# Usage:
+#   clusterctl generate cluster my-cluster --from templates/cluster-template-virtual.yaml > my-cluster.yaml
+#   kubectl apply -f my-cluster.yaml
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Cluster
+metadata:
+  name: ${CLUSTER_NAME}
+  namespace: default
+spec:
+  clusterNetwork:
+    pods:
+      cidrBlocks: ["192.168.0.0/16"]
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: VirtualCluster
+    name: ${CLUSTER_NAME}
+  controlPlaneRef:
+    apiGroup: controlplane.cluster.x-k8s.io
+    kind: VirtualControlPlane
+    name: ${CLUSTER_NAME}
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha1
+kind: VirtualCluster
+metadata:
+  name: ${CLUSTER_NAME}
+  namespace: default
+spec: {}
+---
+apiVersion: controlplane.cluster.x-k8s.io/v1alpha1
+kind: VirtualControlPlane
+metadata:
+  name: ${CLUSTER_NAME}
+  namespace: default
+spec:
+  version: ${KUBERNETES_VERSION:=v1.34.0}
+  engine:
+    name: vcluster
+    # version: chart version of vcluster; empty means the provider's pinned default
+    # values: engine-specific configuration, e.g.:
+    # values: |
+    #   vcluster:
+    #     image: rancher/mirrored-loft-sh-vcluster
