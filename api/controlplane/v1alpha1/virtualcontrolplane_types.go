@@ -21,29 +21,26 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-// EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
-// NOTE: json tags are required.  Any new fields you add must have json tags for the fields to be serialized.
+const (
+	// VirtualControlPlaneFinalizer is the finalizer used by the VirtualCluster controller to clean up resources.
+	VirtualControlPlaneFinalizer = "virtualcontrolplane.infrastructure.cluster.x-k8s.io"
+)
 
 // VirtualControlPlaneSpec defines the desired state of VirtualControlPlane
 type VirtualControlPlaneSpec struct {
-	// INSERT ADDITIONAL SPEC FIELDS - desired state of cluster
-	// Important: Run "make" to regenerate code after modifying this file
-	// The following markers will use OpenAPI v3 schema to validate the value
-	// More info: https://book.kubebuilder.io/reference/markers/crd-validation.html
+	// Version is the Kubernetes version of the control plane.
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=256
+	// +required
+	Version string `json:"version"`
 
-	// foo is an example field of VirtualControlPlane. Edit virtualcontrolplane_types.go to remove/update
-	// +optional
-	Foo *string `json:"foo,omitempty"`
+	// Engine specifies the type of Virtual cluster engine to use for the control plane and its configuration.
+	// +required
+	Engine EngineSpec `json:"engine"`
 }
 
 // VirtualControlPlaneStatus defines the observed state of VirtualControlPlane.
 type VirtualControlPlaneStatus struct {
-	// INSERT ADDITIONAL STATUS FIELD - define observed state of cluster
-	// Important: Run "make" to regenerate code after modifying this file
-
-	// For Kubernetes API conventions, see:
-	// https://github.com/kubernetes/community/blob/master/contributors/devel/sig-architecture/api-conventions.md#typical-status-properties
-
 	// conditions represent the current state of the VirtualControlPlane resource.
 	// Each condition has a unique type and reflects the status of a specific aspect of the resource.
 	//
@@ -57,6 +54,37 @@ type VirtualControlPlaneStatus struct {
 	// +listMapKey=type
 	// +optional
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
+
+	// initialization provides observations of the VirtualControlPlane initialization process.
+	// NOTE: Fields in this struct are part of the Cluster API contract and are used to orchestrate initial Machine provisioning.
+	// +optional
+	Initialization VirtualControlPlaneInitializationStatus `json:"initialization,omitempty,omitzero"`
+
+	// ObservedGeneration is the latest generation observed by the controller.
+	// +optional
+	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
+
+	// Replicas is the number of replicas current attached to this ControlPlane Resource.
+	Replicas *int32 `json:"replicas,omitempty"`
+
+	// Version represents the minimum Kubernetes version for the control plane machines
+	// in the cluster.
+	// +optional
+	Version string `json:"version,omitempty"`
+
+	// ReadyReplicas is the number of replicas current attached to this ControlPlane Resource and that have Ready Status.
+	// +optional
+	ReadyReplicas *int32 `json:"readyReplicas,omitempty"`
+
+	// availableReplicas is the number of available replicas targeted by this VirtualControlPlane.
+	// A machine is considered available when Machine's Available condition is true.
+	// +optional
+	AvailableReplicas *int32 `json:"availableReplicas,omitempty"`
+
+	// upToDateReplicas is the number of up-to-date replicas targeted by this VirtualControlPlane.
+	// A machine is considered up-to-date when Machine's UpToDate condition is true.
+	// +optional
+	UpToDateReplicas *int32 `json:"upToDateReplicas,omitempty"`
 }
 
 // +kubebuilder:object:root=true
@@ -79,6 +107,31 @@ type VirtualControlPlane struct {
 	Status VirtualControlPlaneStatus `json:"status,omitzero"`
 }
 
+type EngineSpec struct {
+	// Name selects the engine (e.g. "vcluster"). Unknown names fail
+	// at reconcile time with an InvalidSpec condition. Immutable
+	// after creation; enforced by the controller against
+	// status.engineName.
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=63
+	Name string `json:"name"`
+
+	// Version of the engine artifact (for vcluster: the Helm chart
+	// version). Empty means "the provider's pinned default", resolved
+	// at install and recorded in status.engineVersion. Never "latest".
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	Version string `json:"version,omitempty"`
+
+	// Values is the engine's own configuration, a YAML document in
+	// the engine's schema. Opaque to this CRD; the engine parses and
+	// validates it. No credentials inline: this field is plaintext
+	// in etcd.
+	// +optional
+	// +kubebuilder:validation:MaxLength=65536
+	Values string `json:"values,omitempty"`
+}
+
 // +kubebuilder:object:root=true
 
 // VirtualControlPlaneList contains a list of VirtualControlPlane
@@ -86,6 +139,21 @@ type VirtualControlPlaneList struct {
 	metav1.TypeMeta `json:",inline"`
 	metav1.ListMeta `json:"metadata,omitzero"`
 	Items           []VirtualControlPlane `json:"items"`
+}
+
+type VirtualControlPlaneInitializationStatus struct {
+	// Provisioned indicates whether the VirtualControlPlane has been fully provisioned.
+	// This is part of the CAPI contract.
+	// +optional
+	Provisioned *bool `json:"provisioned,omitempty"`
+}
+
+func (in *VirtualControlPlane) GetConditions() []metav1.Condition {
+	return in.Status.Conditions
+}
+
+func (in *VirtualControlPlane) SetConditions(conditions []metav1.Condition) {
+	in.Status.Conditions = conditions
 }
 
 func init() {

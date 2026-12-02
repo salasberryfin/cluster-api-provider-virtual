@@ -40,14 +40,55 @@ spec:
           spec:
             description: spec defines the desired state of VirtualControlPlane
             properties:
-              foo:
-                description: foo is an example field of VirtualControlPlane. Edit
-                  virtualcontrolplane_types.go to remove/update
+              engine:
+                description: Engine specifies the type of Virtual cluster engine to
+                  use for the control plane and its configuration.
+                properties:
+                  name:
+                    description: |-
+                      Name selects the engine (e.g. "vcluster"). Unknown names fail
+                      at reconcile time with an InvalidSpec condition. Immutable
+                      after creation; enforced by the controller against
+                      status.engineName.
+                    maxLength: 63
+                    minLength: 1
+                    type: string
+                  values:
+                    description: |-
+                      Values is the engine's own configuration, a YAML document in
+                      the engine's schema. Opaque to this CRD; the engine parses and
+                      validates it. No credentials inline: this field is plaintext
+                      in etcd.
+                    maxLength: 65536
+                    type: string
+                  version:
+                    description: |-
+                      Version of the engine artifact (for vcluster: the Helm chart
+                      version). Empty means "the provider's pinned default", resolved
+                      at install and recorded in status.engineVersion. Never "latest".
+                    minLength: 1
+                    type: string
+                required:
+                - name
+                type: object
+              version:
+                description: Version is the Kubernetes version of the control plane.
+                maxLength: 256
+                minLength: 1
                 type: string
+            required:
+            - engine
+            - version
             type: object
           status:
             description: status defines the observed state of VirtualControlPlane
             properties:
+              availableReplicas:
+                description: |-
+                  availableReplicas is the number of available replicas targeted by this VirtualControlPlane.
+                  A machine is considered available when Machine's Available condition is true.
+                format: int32
+                type: integer
               conditions:
                 description: |-
                   conditions represent the current state of the VirtualControlPlane resource.
@@ -117,6 +158,43 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
+              initialization:
+                description: |-
+                  initialization provides observations of the VirtualControlPlane initialization process.
+                  NOTE: Fields in this struct are part of the Cluster API contract and are used to orchestrate initial Machine provisioning.
+                properties:
+                  provisioned:
+                    description: |-
+                      Provisioned indicates whether the VirtualControlPlane has been fully provisioned.
+                      This is part of the CAPI contract.
+                    type: boolean
+                type: object
+              observedGeneration:
+                description: ObservedGeneration is the latest generation observed
+                  by the controller.
+                format: int64
+                type: integer
+              readyReplicas:
+                description: ReadyReplicas is the number of replicas current attached
+                  to this ControlPlane Resource and that have Ready Status.
+                format: int32
+                type: integer
+              replicas:
+                description: Replicas is the number of replicas current attached to
+                  this ControlPlane Resource.
+                format: int32
+                type: integer
+              upToDateReplicas:
+                description: |-
+                  upToDateReplicas is the number of up-to-date replicas targeted by this VirtualControlPlane.
+                  A machine is considered up-to-date when Machine's UpToDate condition is true.
+                format: int32
+                type: integer
+              version:
+                description: |-
+                  Version represents the minimum Kubernetes version for the control plane machines
+                  in the cluster.
+                type: string
             type: object
         required:
         - spec
