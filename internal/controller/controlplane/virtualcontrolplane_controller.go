@@ -25,12 +25,17 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
 	controlplanev1alpha1 "github.com/salasberryfin/cluster-api-provider-virtual/api/controlplane/v1alpha1"
+	"github.com/salasberryfin/cluster-api-provider-virtual/internal/engines"
+
+	"sigs.k8s.io/cluster-api/util"
+	"sigs.k8s.io/cluster-api/util/finalizers"
 )
 
 // VirtualControlPlaneReconciler reconciles a VirtualControlPlane object
 type VirtualControlPlaneReconciler struct {
 	client.Client
 	Scheme *runtime.Scheme
+	Engine engines.Engine
 }
 
 // +kubebuilder:rbac:groups=controlplane.cluster.x-k8s.io,resources=virtualcontrolplanes,verbs=get;list;watch;create;update;patch;delete
@@ -39,17 +44,34 @@ type VirtualControlPlaneReconciler struct {
 
 // Reconcile is part of the main kubernetes reconciliation loop which aims to
 // move the current state of the cluster closer to the desired state.
-// TODO(user): Modify the Reconcile function to compare the state specified by
-// the VirtualControlPlane object against the actual cluster state, and then
-// perform operations to make the cluster state reflect the state specified by
-// the user.
-//
-// For more details, check Reconcile and its Result here:
-// - https://pkg.go.dev/sigs.k8s.io/controller-runtime@v0.25.0/pkg/reconcile
 func (r *VirtualControlPlaneReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
-	_ = logf.FromContext(ctx)
+	log := logf.FromContext(ctx)
 
-	// TODO(user): your logic here
+	virtualControlPlane := &controlplanev1alpha1.VirtualControlPlane{}
+	if err := r.Get(ctx, req.NamespacedName, virtualControlPlane); err != nil {
+		log.Info("Unable to fetch VirtualControlPlane", "name", req.NamespacedName, "error", err)
+
+		return ctrl.Result{}, client.IgnoreNotFound(err)
+	}
+
+	log.Info("Reconciling VirtualControlPlane", "namespace", req.Namespace, "name", req.Name)
+
+	controlPlane, err := util.GetOwnerCluster(ctx, r.Client, virtualControlPlane.ObjectMeta)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+
+	if controlPlane == nil {
+		log.Info("Owner Cluster not found for VirtualControlPlane", "namespace", req.Namespace, "name", req.Name)
+
+		return ctrl.Result{}, nil
+	}
+
+	// first, set the virtual control plane's finalizer to prevent orphaned resources.
+	// when the finalizer is first added, the virtual control plane will be requeued for reconciliation.
+	if added, err := finalizers.EnsureFinalizer(ctx, r.Client, virtualControlPlane, controlplanev1alpha1.VirtualControlPlaneFinalizer); err != nil || added {
+		return ctrl.Result{}, err
+	}
 
 	return ctrl.Result{}, nil
 }
