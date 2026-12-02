@@ -1,9 +1,9 @@
-apiVersion: infrastructure.cluster.x-k8s.io/v1alpha1
-kind: VirtualCluster
+apiVersion: controlplane.cluster.x-k8s.io/v1alpha1
+kind: VirtualControlPlane
 metadata:
   labels:
     app.kubernetes.io/name: cluster-api-provider-virtual
     app.kubernetes.io/managed-by: kustomize
-  name: virtualcluster-sample
+  name: virtualcontrolplane-sample
 spec:
   # TODO(user): Add fields here

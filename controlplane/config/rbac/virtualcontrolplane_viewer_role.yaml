@@ -11,12 +11,12 @@ metadata:
   labels:
     app.kubernetes.io/name: cluster-api-provider-virtual
     app.kubernetes.io/managed-by: kustomize
-  name: controlplane-virtualclustercontrolplane-viewer-role
+  name: controlplane-virtualcontrolplane-viewer-role
 rules:
 - apiGroups:
   - controlplane.cluster.x-k8s.io
   resources:
-  - virtualclustercontrolplanes
+  - virtualcontrolplanes
   verbs:
   - get
   - list
@@ -24,6 +24,6 @@ rules:
 - apiGroups:
   - controlplane.cluster.x-k8s.io
   resources:
-  - virtualclustercontrolplanes/status
+  - virtualcontrolplanes/status
   verbs:
   - get

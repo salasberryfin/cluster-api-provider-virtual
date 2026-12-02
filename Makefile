@@ -1,6 +1,6 @@
 # Image URLs for each provider. This project ships two providers, each with
 # its own controller and image (like kubeadm bootstrap/control-plane):
-#   - controlplane    -> VirtualClusterControlPlane controller
+#   - controlplane    -> VirtualControlPlane controller
 #   - infrastructure  -> VirtualCluster controller
 REGISTRY ?= ghcr.io/salasberryfin
 CONTROLPLANE_IMG ?= $(REGISTRY)/cluster-api-virtual-control-plane:dev
@@ -191,7 +191,7 @@ test: generate fmt vet setup-envtest ## Run tests. Optional: GINKGO_FOCUS="..." 
 # - KUBECTL_KUBERC=true
 # CertManager is installed by default; skip with:
 # - CERT_MANAGER_INSTALL_SKIP=true
-KIND_CLUSTER ?= cluster-api-provider-virtual-test-e2e
+KIND_CLUSTER ?= capvirt-test-e2e
 
 .PHONY: setup-test-e2e
 setup-test-e2e: ## Set up a Kind cluster for e2e tests if it does not exist

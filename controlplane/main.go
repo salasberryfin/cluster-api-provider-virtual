@@ -182,11 +182,11 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := (&controlplanecontroller.VirtualClusterControlPlaneReconciler{
+	if err := (&controlplanecontroller.VirtualControlPlaneReconciler{
 		Client: mgr.GetClient(),
 		Scheme: mgr.GetScheme(),
 	}).SetupWithManager(mgr); err != nil {
-		setupLog.Error(err, "Failed to create controller", "controller", "controlplane-virtualclustercontrolplane")
+		setupLog.Error(err, "Failed to create controller", "controller", "controlplane-virtualcontrolplane")
 		os.Exit(1)
 	}
 	// +kubebuilder:scaffold:builder

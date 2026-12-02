@@ -7,7 +7,7 @@ rules:
 - apiGroups:
   - controlplane.cluster.x-k8s.io
   resources:
-  - virtualclustercontrolplanes
+  - virtualcontrolplanes
   verbs:
   - create
   - delete
@@ -19,13 +19,13 @@ rules:
 - apiGroups:
   - controlplane.cluster.x-k8s.io
   resources:
-  - virtualclustercontrolplanes/finalizers
+  - virtualcontrolplanes/finalizers
   verbs:
   - update
 - apiGroups:
   - controlplane.cluster.x-k8s.io
   resources:
-  - virtualclustercontrolplanes/status
+  - virtualcontrolplanes/status
   verbs:
   - get
   - patch

@@ -4,20 +4,20 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.17.3
-  name: virtualclustercontrolplanes.controlplane.cluster.x-k8s.io
+  name: virtualcontrolplanes.controlplane.cluster.x-k8s.io
 spec:
   group: controlplane.cluster.x-k8s.io
   names:
-    kind: VirtualClusterControlPlane
-    listKind: VirtualClusterControlPlaneList
-    plural: virtualclustercontrolplanes
-    singular: virtualclustercontrolplane
+    kind: VirtualControlPlane
+    listKind: VirtualControlPlaneList
+    plural: virtualcontrolplanes
+    singular: virtualcontrolplane
   scope: Namespaced
   versions:
   - name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: VirtualClusterControlPlane is the Schema for the virtualclustercontrolplanes
+        description: VirtualControlPlane is the Schema for the virtualcontrolplanes
           API
         properties:
           apiVersion:
@@ -38,19 +38,19 @@ spec:
           metadata:
             type: object
           spec:
-            description: spec defines the desired state of VirtualClusterControlPlane
+            description: spec defines the desired state of VirtualControlPlane
             properties:
               foo:
-                description: foo is an example field of VirtualClusterControlPlane.
-                  Edit virtualclustercontrolplane_types.go to remove/update
+                description: foo is an example field of VirtualControlPlane. Edit
+                  virtualcontrolplane_types.go to remove/update
                 type: string
             type: object
           status:
-            description: status defines the observed state of VirtualClusterControlPlane
+            description: status defines the observed state of VirtualControlPlane
             properties:
               conditions:
                 description: |-
-                  conditions represent the current state of the VirtualClusterControlPlane resource.
+                  conditions represent the current state of the VirtualControlPlane resource.
                   Each condition has a unique type and reflects the status of a specific aspect of the resource.
 
                   Standard condition types include:

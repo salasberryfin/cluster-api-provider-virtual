@@ -28,7 +28,7 @@ import (
 	controlplanev1alpha1 "github.com/salasberryfin/cluster-api-provider-virtual/api/controlplane/v1alpha1"
 )
 
-var _ = Describe("VirtualClusterControlPlane Controller", func() {
+var _ = Describe("VirtualControlPlane Controller", func() {
 	Context("When reconciling a resource", func() {
 		const (
 			resourceName      = "test-resource"
@@ -41,13 +41,13 @@ var _ = Describe("VirtualClusterControlPlane Controller", func() {
 			Name:      resourceName,
 			Namespace: resourceNamespace,
 		}
-		virtualclustercontrolplane := &controlplanev1alpha1.VirtualClusterControlPlane{}
+		virtualcontrolplane := &controlplanev1alpha1.VirtualControlPlane{}
 
 		BeforeEach(func() {
-			By("creating the custom resource for the Kind VirtualClusterControlPlane")
-			err := k8sClient.Get(ctx, typeNamespacedName, virtualclustercontrolplane)
+			By("creating the custom resource for the Kind VirtualControlPlane")
+			err := k8sClient.Get(ctx, typeNamespacedName, virtualcontrolplane)
 			if err != nil && errors.IsNotFound(err) {
-				resource := &controlplanev1alpha1.VirtualClusterControlPlane{}
+				resource := &controlplanev1alpha1.VirtualControlPlane{}
 				resource.Name = resourceName
 				resource.Namespace = resourceNamespace
 				// TODO(user): Specify other spec details if needed.
@@ -57,16 +57,16 @@ var _ = Describe("VirtualClusterControlPlane Controller", func() {
 
 		AfterEach(func() {
 			// TODO(user): Cleanup logic after each test, like removing the resource instance.
-			resource := &controlplanev1alpha1.VirtualClusterControlPlane{}
+			resource := &controlplanev1alpha1.VirtualControlPlane{}
 			err := k8sClient.Get(ctx, typeNamespacedName, resource)
 			Expect(err).NotTo(HaveOccurred())
 
-			By("Cleanup the specific resource instance VirtualClusterControlPlane")
+			By("Cleanup the specific resource instance VirtualControlPlane")
 			Expect(k8sClient.Delete(ctx, resource)).To(Succeed())
 		})
 		It("should successfully reconcile the resource", func() {
 			By("Reconciling the created resource")
-			controllerReconciler := &VirtualClusterControlPlaneReconciler{
+			controllerReconciler := &VirtualControlPlaneReconciler{
 				Client: k8sClient,
 				Scheme: k8sClient.Scheme(),
 			}
