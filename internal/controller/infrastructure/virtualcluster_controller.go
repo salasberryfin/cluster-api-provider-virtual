@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// package controller contains the control plane reconciler logic.
+// Package controller contains the infrastructure reconciler logic.
 package controller
 
 import (

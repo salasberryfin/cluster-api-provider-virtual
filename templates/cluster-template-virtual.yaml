@@ -33,7 +33,7 @@ metadata:
   name: ${CLUSTER_NAME}
   namespace: default
 spec:
-  version: ${KUBERNETES_VERSION:=v1.34.0}
+  version: ${KUBERNETES_VERSION:=v1.36.0}
   engine:
     name: vcluster
     # version: chart version of vcluster; empty means the provider's pinned default
