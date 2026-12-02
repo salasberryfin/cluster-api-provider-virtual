@@ -91,7 +91,7 @@ func (r *VirtualClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 
 	// Always attempt to Patch the VirtualCluster object and status after each reconciliation.
 	defer func() {
-		if err := r.patchDevCluster(ctx, patchHelper, virtualCluster); err != nil {
+		if err := r.patchVirtualCluster(ctx, patchHelper, virtualCluster); err != nil {
 			rerr = kerrors.NewAggregate([]error{rerr, err})
 		}
 	}()
@@ -127,12 +127,6 @@ func (r *VirtualClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Complete(r)
 }
 
-func (r *VirtualClusterReconciler) patchDevCluster(ctx context.Context, patchHelper *patch.Helper, virtualCluster *infrav1alpha1.VirtualCluster) error {
-	// patch the object
-	// NOTE: investigate condition setting
-	return patchHelper.Patch(ctx, virtualCluster)
-}
-
 func (r *VirtualClusterReconciler) reconcileDelete(ctx context.Context, virtualCluster *infrav1alpha1.VirtualCluster) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
 
@@ -146,4 +140,10 @@ func (r *VirtualClusterReconciler) reconcileDelete(ctx context.Context, virtualC
 	}
 
 	return ctrl.Result{}, nil
+}
+
+func (r *VirtualClusterReconciler) patchVirtualCluster(ctx context.Context, patchHelper *patch.Helper, virtualCluster *infrav1alpha1.VirtualCluster) error {
+	// patch the object
+	// NOTE: investigate condition setting
+	return patchHelper.Patch(ctx, virtualCluster)
 }
