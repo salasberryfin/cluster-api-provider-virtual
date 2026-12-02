@@ -379,10 +379,16 @@ $(CONTROLLER_GEN): # Build controller-gen from tools folder.
 CLUSTERCTL_VERSION ?= v1.14.4
 CLUSTERCTL ?= $(LOCALBIN)/clusterctl-$(CLUSTERCTL_VERSION)
 
+# E2E_VERSION is a prerelease marker reserved for e2e tests; it will never be a real release.
+E2E_VERSION := v0.0.0-e2e
+
 .PHONY: generate-e2e-data
-generate-e2e-data: kustomize ## Regenerate the committed clusterctl local repository used by the e2e tests.
-	"$(KUSTOMIZE)" build controlplane/config/default > test/e2e/data/repository/control-plane-virtual/v0.0.1/components.yaml
-	"$(KUSTOMIZE)" build infrastructure/config/default > test/e2e/data/repository/infrastructure-virtual/v0.0.1/components.yaml
+generate-e2e-data: kustomize ## Regenerate the clusterctl local repository used by the e2e tests (from the current repo state).
+	mkdir -p test/e2e/data/repository/control-plane-virtual/$(E2E_VERSION) test/e2e/data/repository/infrastructure-virtual/$(E2E_VERSION)
+	cp test/e2e/data/metadata.yaml test/e2e/data/repository/control-plane-virtual/$(E2E_VERSION)/metadata.yaml
+	cp test/e2e/data/metadata.yaml test/e2e/data/repository/infrastructure-virtual/$(E2E_VERSION)/metadata.yaml
+	"$(KUSTOMIZE)" build controlplane/config/default > test/e2e/data/repository/control-plane-virtual/$(E2E_VERSION)/components.yaml
+	"$(KUSTOMIZE)" build infrastructure/config/default > test/e2e/data/repository/infrastructure-virtual/$(E2E_VERSION)/components.yaml
 
 .PHONY: clusterctl
 clusterctl: $(CLUSTERCTL) ## Download clusterctl locally if necessary.

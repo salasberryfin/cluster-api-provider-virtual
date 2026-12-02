@@ -1,0 +1,10 @@
+# clusterctl config for the e2e tests. CAPV_REPO is set by the test suite to
+# the absolute path of this repository. The version v0.0.0-e2e is a prerelease
+# marker reserved for e2e and will never be a real release.
+providers:
+- name: virtual
+  type: ControlPlaneProvider
+  url: file://${CAPV_REPO}/test/e2e/data/repository/control-plane-virtual/v0.0.0-e2e/components.yaml
+- name: virtual
+  type: InfrastructureProvider
+  url: file://${CAPV_REPO}/test/e2e/data/repository/infrastructure-virtual/v0.0.0-e2e/components.yaml
