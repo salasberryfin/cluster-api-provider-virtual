@@ -19,13 +19,13 @@ var (
 type Engine interface {
 	// Create the virtual cluster described by the spec.
 	// Called repeatedly; must be safe to repeat.
-	Install(ctx context.Context, spec controlplanev1alpha1.VirtualControlPlaneSpec, cluster clusterv1.Cluster) error
+	Install(ctx context.Context, spec controlplanev1alpha1.VirtualControlPlaneSpec, cluster *clusterv1.Cluster) error
 
 	// Is it up? Where? Give me the keys.
-	Status(ctx context.Context, cluster clusterv1.Cluster) (*Status, error)
+	Status(ctx context.Context, cluster *clusterv1.Cluster) (*Status, error)
 
 	// Remove every trace of it.
-	Uninstall(ctx context.Context, cluster clusterv1.Cluster) error
+	Uninstall(ctx context.Context, cluster *clusterv1.Cluster) error
 }
 
 type Status struct {
