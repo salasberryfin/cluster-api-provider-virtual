@@ -19,13 +19,18 @@ package controlplane
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"time"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
 	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
 	controlplanev1alpha1 "github.com/salasberryfin/cluster-api-provider-virtual/api/controlplane/v1alpha1"
@@ -33,6 +38,7 @@ import (
 
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	"sigs.k8s.io/cluster-api/util"
+	"sigs.k8s.io/cluster-api/util/conditions"
 	"sigs.k8s.io/cluster-api/util/finalizers"
 	"sigs.k8s.io/cluster-api/util/patch"
 )
@@ -48,7 +54,26 @@ type VirtualControlPlaneReconciler struct {
 // +kubebuilder:rbac:groups=controlplane.cluster.x-k8s.io,resources=virtualcontrolplanes/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=controlplane.cluster.x-k8s.io,resources=virtualcontrolplanes/finalizers,verbs=update
 // +kubebuilder:rbac:groups=cluster.x-k8s.io,resources=clusters;clusters/status,verbs=get;list;watch
-// +kubebuilder:rbac:groups="",resources=secrets,verbs=get
+
+// TODO: improve RBAC management.
+// The rules below let this provider install the virtual cluster's chart with its own identity.
+// Helm also needs the workload objects to track the release: get and patch to upgrade, create and delete to install and uninstall.
+// +kubebuilder:rbac:groups="",resources=namespaces,verbs=create
+// +kubebuilder:rbac:groups="",resources=serviceaccounts,verbs=get;create;update;patch;delete
+// +kubebuilder:rbac:groups="",resources=secrets;configmaps;services;endpoints;pods;persistentvolumeclaims;pods/attach;pods/exec;pods/portforward,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups="",resources=pods/status;pods/ephemeralcontainers;pods/resize,verbs=update;patch
+// +kubebuilder:rbac:groups="",resources=pods/log,verbs=get;list;watch
+// +kubebuilder:rbac:groups="",resources=events,verbs=get;list;watch;create
+// +kubebuilder:rbac:groups="",resources=persistentvolumes,verbs=get;list
+// +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=get;list;watch;create
+// +kubebuilder:rbac:groups=apps,resources=statefulsets,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=apps,resources=replicasets;deployments,verbs=get;list;watch;update;patch
+// +kubebuilder:rbac:groups=discovery.k8s.io,resources=endpointslices,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=coordination.k8s.io,resources=leases,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=snapshot.storage.k8s.io,resources=volumesnapshotclasses,verbs=get;list
+// +kubebuilder:rbac:groups=snapshot.storage.k8s.io,resources=volumesnapshots;volumesnapshotcontents,verbs=get;list;create;update;patch;delete
+// +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=roles;rolebindings,verbs=get;create;update;patch;delete
+// +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=clusterroles;clusterrolebindings,verbs=get;create;update;patch;delete
 
 // Reconcile is part of the main kubernetes reconciliation loop which aims to
 // move the current state of the cluster closer to the desired state.
@@ -119,16 +144,38 @@ func (r *VirtualControlPlaneReconciler) reconcileNormal(ctx context.Context, vir
 		return ctrl.Result{}, nil
 	}
 
-	eng := r.Engines[virtualControlPlane.Spec.Engine.Name]
-	log.Info("Infrastructure is now ready, reconciling virtual control plane", "engine", virtualControlPlane.Spec.Engine.Name)
+	eng, ok := r.Engines[virtualControlPlane.Spec.Engine.Name]
+	if !ok {
+		conditions.Set(virtualControlPlane, metav1.Condition{
+			Type:    clusterv1.ReadyCondition,
+			Status:  metav1.ConditionFalse,
+			Reason:  "UnknownEngine",
+			Message: fmt.Sprintf("No engine named %q", virtualControlPlane.Spec.Engine.Name),
+		})
 
-	// TODO: check control plane status via engine.Status()
+		return ctrl.Result{}, nil
+	}
+
+	log.Info("Reconciling virtual control plane", "engine", virtualControlPlane.Spec.Engine.Name)
+
+	if err := eng.Install(ctx, virtualControlPlane.Spec, cluster); err != nil {
+		log.Error(err, "Failed to install virtual control plane", "engine", virtualControlPlane.Spec.Engine.Name)
+
+		return ctrl.Result{}, err
+	}
+
 	status, err := eng.Status(ctx, cluster)
 	if err != nil {
-		if err == engines.ErrNotReady {
+		if errors.Is(err, engines.ErrNotReady) {
 			log.Info("Virtual control plane is not ready yet", "engine", virtualControlPlane.Spec.Engine.Name)
+			conditions.Set(virtualControlPlane, metav1.Condition{
+				Type:    clusterv1.ReadyCondition,
+				Status:  metav1.ConditionFalse,
+				Reason:  "ControlPlaneNotReady",
+				Message: "Engine has not published its kubeconfig yet",
+			})
 
-			return ctrl.Result{}, nil
+			return ctrl.Result{RequeueAfter: 30 * time.Second}, nil
 		}
 
 		log.Error(err, "Failed to get virtual control plane status", "engine", virtualControlPlane.Spec.Engine.Name)
@@ -136,22 +183,13 @@ func (r *VirtualControlPlaneReconciler) reconcileNormal(ctx context.Context, vir
 		return ctrl.Result{}, err
 	}
 
-	// TODO: set controlPlaneEndpoint
 	virtualControlPlane.Spec.ControlPlaneEndpoint = status.Endpoint
-
-	// Reconcile VirtualControlPlane
-
-	// TODO: call engine.Install() to create the virtual control plane
-	if err := eng.Install(ctx, virtualControlPlane.Spec, cluster); err != nil {
-		log.Error(err, "Failed to install virtual control plane", "engine", virtualControlPlane.Spec.Engine.Name)
-
-		return ctrl.Result{}, err
-	}
-
-	// TODO: if control plane is initialized: set status.initialized to true
-
-	// TODO: if control plane is reachable: set status.ready to true
-	// else: status.ready to false
+	virtualControlPlane.Status.Initialization.ControlPlaneInitialized = new(true)
+	conditions.Set(virtualControlPlane, metav1.Condition{
+		Type:   clusterv1.ReadyCondition,
+		Status: metav1.ConditionTrue,
+		Reason: "ControlPlaneReady",
+	})
 
 	return ctrl.Result{}, nil
 }
@@ -183,6 +221,21 @@ func (r *VirtualControlPlaneReconciler) patchVirtualControlPlane(ctx context.Con
 func (r *VirtualControlPlaneReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&controlplanev1alpha1.VirtualControlPlane{}).
+		Watches(&clusterv1.Cluster{}, handler.EnqueueRequestsFromMapFunc(r.clusterToVirtualControlPlane)).
 		Named("controlplane-virtualcontrolplane").
 		Complete(r)
+}
+
+func (r *VirtualControlPlaneReconciler) clusterToVirtualControlPlane(_ context.Context, obj client.Object) []ctrl.Request {
+	cluster, ok := obj.(*clusterv1.Cluster)
+	if !ok {
+		return nil
+	}
+
+	ref := cluster.Spec.ControlPlaneRef
+	if ref.IsDefined() && ref.Kind == "VirtualControlPlane" {
+		return []ctrl.Request{{Namespace: cluster.Namespace, Name: ref.Name}}
+	}
+
+	return nil
 }
