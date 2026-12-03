@@ -30,6 +30,7 @@ rules:
   - namespaces
   verbs:
   - create
+  - patch
 - apiGroups:
   - ""
   resources:
@@ -63,7 +64,6 @@ rules:
   - delete
   - get
   - patch
-  - update
 - apiGroups:
   - ""
   - events.k8s.io
@@ -168,7 +168,6 @@ rules:
   - delete
   - get
   - patch
-  - update
 - apiGroups:
   - snapshot.storage.k8s.io
   resources:

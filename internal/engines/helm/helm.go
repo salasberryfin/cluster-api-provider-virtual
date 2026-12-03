@@ -8,6 +8,7 @@ import (
 	"helm.sh/helm/v4/pkg/action"
 	"helm.sh/helm/v4/pkg/chart/loader"
 	"helm.sh/helm/v4/pkg/cli"
+	"helm.sh/helm/v4/pkg/kube"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/client-go/discovery"
 	"k8s.io/client-go/rest"
@@ -55,6 +56,7 @@ func (c *Client) InstallOrUpgrade(ctx context.Context, opts InstallOptions) erro
 	if _, err := action.NewGet(c.actionConfig).Run(opts.ReleaseName); err == nil {
 		upgrade := action.NewUpgrade(c.actionConfig)
 		upgrade.Namespace = opts.Namespace
+		upgrade.WaitStrategy = kube.HookOnlyStrategy
 		_, err = upgrade.RunWithContext(ctx, opts.ReleaseName, chart, opts.Values)
 		return err
 	}
@@ -63,6 +65,7 @@ func (c *Client) InstallOrUpgrade(ctx context.Context, opts InstallOptions) erro
 	install.ReleaseName = opts.ReleaseName
 	install.Namespace = opts.Namespace
 	install.CreateNamespace = true
+	install.WaitStrategy = kube.HookOnlyStrategy
 	_, err = install.RunWithContext(ctx, chart, opts.Values)
 	return err
 }

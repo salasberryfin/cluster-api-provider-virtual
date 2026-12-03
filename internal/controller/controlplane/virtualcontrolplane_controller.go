@@ -55,11 +55,13 @@ type VirtualControlPlaneReconciler struct {
 // +kubebuilder:rbac:groups=controlplane.cluster.x-k8s.io,resources=virtualcontrolplanes/finalizers,verbs=update
 // +kubebuilder:rbac:groups=cluster.x-k8s.io,resources=clusters;clusters/status,verbs=get;list;watch
 
-// TODO: improve RBAC management.
-// The rules below let this provider install the virtual cluster's chart with its own identity.
-// Helm also needs the workload objects to track the release: get and patch to upgrade, create and delete to install and uninstall.
-// +kubebuilder:rbac:groups="",resources=namespaces,verbs=create
-// +kubebuilder:rbac:groups="",resources=serviceaccounts,verbs=get;create;update;patch;delete
+// The rules below let this provider install the virtual cluster's chart with its own identity:
+// the API server refuses to create a Role that grants more than its author holds, so the
+// installer must already hold everything the chart's Role and ClusterRole delegate.
+// Helm applies chart objects with server-side apply (patch), reads them before
+// upgrading (get) and deletes them on uninstall; its release state lives in Secrets.
+// +kubebuilder:rbac:groups="",resources=namespaces,verbs=create;patch
+// +kubebuilder:rbac:groups="",resources=serviceaccounts,verbs=get;create;patch;delete
 // +kubebuilder:rbac:groups="",resources=secrets;configmaps;services;endpoints;pods;persistentvolumeclaims;pods/attach;pods/exec;pods/portforward,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=pods/status;pods/ephemeralcontainers;pods/resize,verbs=update;patch
 // +kubebuilder:rbac:groups="",resources=pods/log,verbs=get;list;watch
@@ -72,8 +74,7 @@ type VirtualControlPlaneReconciler struct {
 // +kubebuilder:rbac:groups=coordination.k8s.io,resources=leases,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=snapshot.storage.k8s.io,resources=volumesnapshotclasses,verbs=get;list
 // +kubebuilder:rbac:groups=snapshot.storage.k8s.io,resources=volumesnapshots;volumesnapshotcontents,verbs=get;list;create;update;patch;delete
-// +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=roles;rolebindings,verbs=get;create;update;patch;delete
-// +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=clusterroles;clusterrolebindings,verbs=get;create;update;patch;delete
+// +kubebuilder:rbac:groups=rbac.authorization.k8s.io,resources=roles;rolebindings;clusterroles;clusterrolebindings,verbs=get;create;patch;delete
 
 // Reconcile is part of the main kubernetes reconciliation loop which aims to
 // move the current state of the cluster closer to the desired state.
