@@ -119,14 +119,6 @@ func (r *VirtualClusterReconciler) reconcileNormal(_ context.Context, virtualClu
 	return ctrl.Result{}, nil
 }
 
-// SetupWithManager sets up the controller with the Manager.
-func (r *VirtualClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewControllerManagedBy(mgr).
-		For(&infrav1alpha1.VirtualCluster{}).
-		Named("virtualcluster").
-		Complete(r)
-}
-
 func (r *VirtualClusterReconciler) reconcileDelete(ctx context.Context, virtualCluster *infrav1alpha1.VirtualCluster) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
 
@@ -146,4 +138,12 @@ func (r *VirtualClusterReconciler) patchVirtualCluster(ctx context.Context, patc
 	// patch the object
 	// NOTE: investigate condition setting
 	return patchHelper.Patch(ctx, virtualCluster)
+}
+
+// SetupWithManager sets up the controller with the Manager.
+func (r *VirtualClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
+	return ctrl.NewControllerManagedBy(mgr).
+		For(&infrav1alpha1.VirtualCluster{}).
+		Named("virtualcluster").
+		Complete(r)
 }
