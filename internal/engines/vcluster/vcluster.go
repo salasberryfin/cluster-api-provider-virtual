@@ -112,8 +112,9 @@ func (e *VClusterEngine) Uninstall(ctx context.Context, cluster *clusterv1.Clust
 }
 
 // chartValues returns the user's values, with the exported kubeconfig pointing
-// at the vcluster service. Without that, vcluster exports its localhost
-// default, which only works behind a port-forward.
+// at the vcluster service DNS name. Without that, vcluster exports its localhost
+// default, which only works behind a port-forward. The short service DNS name is
+// used because it is one of the SANs on vcluster's API server certificate.
 func chartValues(engineValues, name string) (map[string]any, error) {
 	values := map[string]any{}
 
@@ -129,7 +130,7 @@ func chartValues(engineValues, name string) (map[string]any, error) {
 	}
 
 	if server, _ := export["server"].(string); server == "" {
-		export["server"] = fmt.Sprintf("https://%s.%s.svc:443", name, name)
+		export["server"] = fmt.Sprintf("https://%s.%s:443", name, name)
 	}
 
 	values["exportKubeConfig"] = export

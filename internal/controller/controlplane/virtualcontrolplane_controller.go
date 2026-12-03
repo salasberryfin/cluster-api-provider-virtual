@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"time"
 
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
@@ -186,6 +187,12 @@ func (r *VirtualControlPlaneReconciler) reconcileNormal(ctx context.Context, vir
 
 	virtualControlPlane.Spec.ControlPlaneEndpoint = status.Endpoint
 	virtualControlPlane.Status.Initialization.ControlPlaneInitialized = new(true)
+
+	if err := r.ensureKubeconfigSecret(ctx, cluster, status.Kubeconfig); err != nil {
+		log.Error(err, "Failed to create kubeconfig secret", "cluster", cluster.Name, "namespace", cluster.Namespace)
+
+		return ctrl.Result{}, err
+	}
 	conditions.Set(virtualControlPlane, metav1.Condition{
 		Type:   clusterv1.ReadyCondition,
 		Status: metav1.ConditionTrue,
@@ -216,6 +223,22 @@ func (r *VirtualControlPlaneReconciler) patchVirtualControlPlane(ctx context.Con
 	// patch the object
 	// NOTE: investigate condition setting
 	return patchHelper.Patch(ctx, virtualControlPlane)
+}
+
+func (r *VirtualControlPlaneReconciler) ensureKubeconfigSecret(ctx context.Context, cluster *clusterv1.Cluster, kubeconfig []byte) error {
+	s := &corev1.Secret{
+		Name:      cluster.Name + "-kubeconfig",
+		Namespace: cluster.Namespace,
+	}
+
+	_, err := controllerutil.CreateOrUpdate(ctx, r.Client, s, func() error {
+		s.Labels = map[string]string{clusterv1.ClusterNameLabel: cluster.Name}
+		s.Data = map[string][]byte{"value": kubeconfig}
+
+		return nil
+	})
+
+	return err
 }
 
 // SetupWithManager sets up the controller with the Manager.
