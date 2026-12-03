@@ -19,6 +19,8 @@ package v1alpha1
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+
+	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 )
 
 const (
@@ -37,6 +39,10 @@ type VirtualControlPlaneSpec struct {
 	// Engine specifies the type of Virtual cluster engine to use for the control plane and its configuration.
 	// +required
 	Engine EngineSpec `json:"engine"`
+
+	// controlPlaneEndpoint represents the endpoint used to communicate with the control plane.
+	// +optional
+	ControlPlaneEndpoint clusterv1.APIEndpoint `json:"controlPlaneEndpoint,omitempty,omitzero"`
 }
 
 // VirtualControlPlaneStatus defines the observed state of VirtualControlPlane.
@@ -142,10 +148,10 @@ type VirtualControlPlaneList struct {
 }
 
 type VirtualControlPlaneInitializationStatus struct {
-	// Provisioned indicates whether the VirtualControlPlane has been fully provisioned.
+	// ControlPlaneInitialized indicates whether the VirtualControlPlane has been fully provisioned.
 	// This is part of the CAPI contract.
 	// +optional
-	Provisioned *bool `json:"provisioned,omitempty"`
+	ControlPlaneInitialized *bool `json:"controlPlaneInitialized,omitempty"`
 }
 
 func (in *VirtualControlPlane) GetConditions() []metav1.Condition {

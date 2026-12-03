@@ -40,6 +40,23 @@ spec:
           spec:
             description: spec defines the desired state of VirtualControlPlane
             properties:
+              controlPlaneEndpoint:
+                description: controlPlaneEndpoint represents the endpoint used to
+                  communicate with the control plane.
+                minProperties: 1
+                properties:
+                  host:
+                    description: host is the hostname on which the API server is serving.
+                    maxLength: 512
+                    minLength: 1
+                    type: string
+                  port:
+                    description: port is the port on which the API server is serving.
+                    format: int32
+                    maximum: 65535
+                    minimum: 1
+                    type: integer
+                type: object
               engine:
                 description: Engine specifies the type of Virtual cluster engine to
                   use for the control plane and its configuration.
@@ -163,9 +180,9 @@ spec:
                   initialization provides observations of the VirtualControlPlane initialization process.
                   NOTE: Fields in this struct are part of the Cluster API contract and are used to orchestrate initial Machine provisioning.
                 properties:
-                  provisioned:
+                  controlPlaneInitialized:
                     description: |-
-                      Provisioned indicates whether the VirtualControlPlane has been fully provisioned.
+                      ControlPlaneInitialized indicates whether the VirtualControlPlane has been fully provisioned.
                       This is part of the CAPI contract.
                     type: boolean
                 type: object

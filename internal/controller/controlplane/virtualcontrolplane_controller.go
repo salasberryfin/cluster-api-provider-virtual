@@ -14,6 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
+// Package controlplane contains the control plane reconciler logic.
 package controlplane
 
 import (
@@ -21,6 +22,7 @@ import (
 
 	"k8s.io/apimachinery/pkg/runtime"
 	kerrors "k8s.io/apimachinery/pkg/util/errors"
+	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
@@ -29,6 +31,7 @@ import (
 	controlplanev1alpha1 "github.com/salasberryfin/cluster-api-provider-virtual/api/controlplane/v1alpha1"
 	"github.com/salasberryfin/cluster-api-provider-virtual/internal/engines"
 
+	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	"sigs.k8s.io/cluster-api/util"
 	"sigs.k8s.io/cluster-api/util/finalizers"
 	"sigs.k8s.io/cluster-api/util/patch"
@@ -44,6 +47,8 @@ type VirtualControlPlaneReconciler struct {
 // +kubebuilder:rbac:groups=controlplane.cluster.x-k8s.io,resources=virtualcontrolplanes,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=controlplane.cluster.x-k8s.io,resources=virtualcontrolplanes/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=controlplane.cluster.x-k8s.io,resources=virtualcontrolplanes/finalizers,verbs=update
+// +kubebuilder:rbac:groups=cluster.x-k8s.io,resources=clusters;clusters/status,verbs=get;list;watch
+// +kubebuilder:rbac:groups="",resources=secrets,verbs=get
 
 // Reconcile is part of the main kubernetes reconciliation loop which aims to
 // move the current state of the cluster closer to the desired state.
@@ -59,12 +64,12 @@ func (r *VirtualControlPlaneReconciler) Reconcile(ctx context.Context, req ctrl.
 
 	log.Info("Reconciling VirtualControlPlane", "namespace", req.Namespace, "name", req.Name)
 
-	controlPlane, err := util.GetOwnerCluster(ctx, r.Client, virtualControlPlane.ObjectMeta)
+	cluster, err := util.GetOwnerCluster(ctx, r.Client, virtualControlPlane.ObjectMeta)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
 
-	if controlPlane == nil {
+	if cluster == nil {
 		log.Info("Owner Cluster not found for VirtualControlPlane", "namespace", req.Namespace, "name", req.Name)
 
 		return ctrl.Result{}, nil
@@ -91,7 +96,7 @@ func (r *VirtualControlPlaneReconciler) Reconcile(ctx context.Context, req ctrl.
 
 	engineName := virtualControlPlane.Spec.Engine.Name
 	if !virtualControlPlane.DeletionTimestamp.IsZero() {
-		err := r.Engines[engineName].Uninstall(ctx, *controlPlane)
+		err := r.Engines[engineName].Uninstall(ctx, cluster)
 		if err != nil {
 			log.Error(err, "Failed to uninstall virtual control plane", "engine", engineName)
 
@@ -101,12 +106,53 @@ func (r *VirtualControlPlaneReconciler) Reconcile(ctx context.Context, req ctrl.
 		return r.reconcileDelete(ctx, virtualControlPlane)
 	}
 
-	return r.reconcileNormal(ctx, virtualControlPlane)
+	return r.reconcileNormal(ctx, virtualControlPlane, cluster)
 }
 
-// TODO: implement reconcileNormal
-func (r *VirtualControlPlaneReconciler) reconcileNormal(ctx context.Context, virtualControlPlane *controlplanev1alpha1.VirtualControlPlane) (ctrl.Result, error) {
-	// NOTE: anything to do here?
+func (r *VirtualControlPlaneReconciler) reconcileNormal(ctx context.Context, virtualControlPlane *controlplanev1alpha1.VirtualControlPlane, cluster *clusterv1.Cluster) (ctrl.Result, error) {
+	log := logf.FromContext(ctx)
+
+	if !ptr.Deref(cluster.Status.Initialization.InfrastructureProvisioned, false) {
+		// TODO: condition setting
+		log.Info("Cluster infrastructure is not ready yet", "cluster", cluster.Name, "namespace", cluster.Namespace)
+
+		return ctrl.Result{}, nil
+	}
+
+	eng := r.Engines[virtualControlPlane.Spec.Engine.Name]
+	log.Info("Infrastructure is now ready, reconciling virtual control plane", "engine", virtualControlPlane.Spec.Engine.Name)
+
+	// TODO: check control plane status via engine.Status()
+	status, err := eng.Status(ctx, cluster)
+	if err != nil {
+		if err == engines.ErrNotReady {
+			log.Info("Virtual control plane is not ready yet", "engine", virtualControlPlane.Spec.Engine.Name)
+
+			return ctrl.Result{}, nil
+		}
+
+		log.Error(err, "Failed to get virtual control plane status", "engine", virtualControlPlane.Spec.Engine.Name)
+
+		return ctrl.Result{}, err
+	}
+
+	// TODO: set controlPlaneEndpoint
+	virtualControlPlane.Spec.ControlPlaneEndpoint = status.Endpoint
+
+	// Reconcile VirtualControlPlane
+
+	// TODO: call engine.Install() to create the virtual control plane
+	if err := eng.Install(ctx, virtualControlPlane.Spec, cluster); err != nil {
+		log.Error(err, "Failed to install virtual control plane", "engine", virtualControlPlane.Spec.Engine.Name)
+
+		return ctrl.Result{}, err
+	}
+
+	// TODO: if control plane is initialized: set status.initialized to true
+
+	// TODO: if control plane is reachable: set status.ready to true
+	// else: status.ready to false
+
 	return ctrl.Result{}, nil
 }
 
