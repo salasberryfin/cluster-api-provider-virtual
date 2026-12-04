@@ -1,0 +1,58 @@
+# Builds the documentation website with Hugo and publishes it to GitHub Pages.
+#
+# The website source (Markdown + Hugo config) lives on the gh-pages branch.
+# Keep this file on both main and gh-pages: a push only triggers the workflow
+# if the file exists on the pushed branch. The checkout step below always
+# builds the gh-pages content.
+#
+# Requires the repository setting: Settings -> Pages -> Source = "GitHub Actions".
+
+name: Deploy website
+
+on:
+  push:
+    branches: [gh-pages]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the website content
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+
+      - name: Set up Hugo
+        uses: peaceiris/actions-hugo@v3
+        with:
+          hugo-version: "0.165.0"
+          extended: true
+
+      - name: Build the site
+        run: hugo --minify
+
+      - name: Upload the built site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
