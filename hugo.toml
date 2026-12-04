@@ -1,0 +1,25 @@
+# Site configuration for the cluster-api-provider-virtual documentation.
+# Built with Hugo and the "book" theme, the same theme used by the
+# Cluster API book (https://cluster-api.sigs.k8s.io).
+
+baseURL = "https://salasberryfin.github.io/cluster-api-provider-virtual/"
+title = "Cluster API Provider Virtual"
+locale = "en-us"
+theme = "book"
+
+# The site is served from the gh-pages branch at the repository root.
+publishDir = "public"
+
+[params]
+  # Show a link to the source repository in the header.
+  BookRepo = "https://github.com/salasberryfin/cluster-api-provider-virtual"
+  BookSection = "*"
+  BookDateFormat = "2 January 2006"
+  BookSearch = true
+  BookComments = false
+
+[menu]
+  [[menu.after]]
+    name = "GitHub"
+    url = "https://github.com/salasberryfin/cluster-api-provider-virtual"
+    weight = 10
