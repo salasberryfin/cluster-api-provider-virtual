@@ -1,0 +1,46 @@
+name: Push image
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Image tag (usually the git tag that triggered the release)
+        required: true
+        type: string
+      image:
+        description: Full image name without tag, e.g. ghcr.io/salasberryfin/cluster-api-virtual-control-plane
+        required: true
+        type: string
+      package:
+        description: Go package the image is built from, e.g. ./controlplane
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  push-image:
+    name: Push ${{ inputs.image }}:${{ inputs.tag }}
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write # push to ghcr.io
+    steps:
+      - name: Clone the code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
+        with:
+          go-version-file: go.mod
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push the image (multi-arch)
+        run: make docker-buildx-image IMG=${{ inputs.image }}:${{ inputs.tag }} PACKAGE=${{ inputs.package }}

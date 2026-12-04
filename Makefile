@@ -283,20 +283,41 @@ docker-push: ## Push both provider images.
 PLATFORMS ?= linux/arm64,linux/amd64,linux/s390x,linux/ppc64le
 .PHONY: docker-buildx
 docker-buildx: ## Build and push docker images for both providers for cross-platform support
-	# copy existing Dockerfile and insert --platform=${BUILDPLATFORM} into Dockerfile.cross, and preserve the original Dockerfile
+	$(MAKE) docker-buildx-image IMG=${CONTROLPLANE_IMG} PACKAGE=./controlplane
+	$(MAKE) docker-buildx-image IMG=${INFRASTRUCTURE_IMG} PACKAGE=./infrastructure
+
+.PHONY: docker-buildx-image
+docker-buildx-image: ## Build and push a single image: make docker-buildx-image IMG=<image:tag> PACKAGE=./controlplane
 	sed -e '1 s/\(^FROM\)/FROM --platform=\$$\{BUILDPLATFORM\}/; t' -e ' 1,// s//FROM --platform=\$$\{BUILDPLATFORM\}/' Dockerfile > Dockerfile.cross
 	- $(CONTAINER_TOOL) buildx create --name cluster-api-provider-virtual-builder
 	$(CONTAINER_TOOL) buildx use cluster-api-provider-virtual-builder
-	- $(CONTAINER_TOOL) buildx build --push --platform=$(PLATFORMS) $(if $(BASE_IMAGE),--build-arg BASE_IMAGE=$(BASE_IMAGE)) --build-arg package=./controlplane --tag ${CONTROLPLANE_IMG} -f Dockerfile.cross .
-	- $(CONTAINER_TOOL) buildx build --push --platform=$(PLATFORMS) $(if $(BASE_IMAGE),--build-arg BASE_IMAGE=$(BASE_IMAGE)) --build-arg package=./infrastructure --tag ${INFRASTRUCTURE_IMG} -f Dockerfile.cross .
+	$(CONTAINER_TOOL) buildx build --push --platform=$(PLATFORMS) $(if $(BASE_IMAGE),--build-arg BASE_IMAGE=$(BASE_IMAGE)) --build-arg package=$(PACKAGE) --tag $(IMG) -f Dockerfile.cross .
 	- $(CONTAINER_TOOL) buildx rm cluster-api-provider-virtual-builder
 	rm Dockerfile.cross
 
 .PHONY: build-installer
 build-installer: generate-manifests generate kustomize ## Generate a consolidated YAML with CRDs and deployments for both providers.
-	mkdir -p dist
-	"$(KUSTOMIZE)" build controlplane/config/default > dist/install.yaml
-	"$(KUSTOMIZE)" build infrastructure/config/default >> dist/install.yaml
+	mkdir -p $(RELEASE_DIR)
+	"$(KUSTOMIZE)" build controlplane/config/default > $(RELEASE_DIR)/install.yaml
+	"$(KUSTOMIZE)" build infrastructure/config/default >> $(RELEASE_DIR)/install.yaml
+
+# VERSION is the release being cut, normally the git tag (v0.0.1).
+VERSION ?= $(shell git describe --tags --always)
+# RELEASE_DIR is where all build and release output is written.
+RELEASE_DIR ?= out
+
+.PHONY: release
+release: generate-manifests generate kustomize ## Assemble the release assets into $(RELEASE_DIR) (VERSION = tag, e.g. v0.0.1).
+	mkdir -p $(RELEASE_DIR)
+	"$(KUSTOMIZE)" build controlplane/config/default | sed -e "s|$(CONTROLPLANE_IMG)|$(REGISTRY)/cluster-api-virtual-control-plane:$(VERSION)|" > $(RELEASE_DIR)/control-plane-components.yaml
+	"$(KUSTOMIZE)" build infrastructure/config/default | sed -e "s|$(INFRASTRUCTURE_IMG)|$(REGISTRY)/cluster-api-virtual-infrastructure:$(VERSION)|" > $(RELEASE_DIR)/infrastructure-components.yaml
+	cp metadata.yaml $(RELEASE_DIR)/metadata.yaml
+	cp templates/cluster-template-*.yaml $(RELEASE_DIR)/
+	@echo "Release assets for $(VERSION) in $(RELEASE_DIR)/"
+
+.PHONY: clean-release
+clean-release: ## Remove the release output directory.
+	rm -rf $(RELEASE_DIR)
 
 ##@ Deployment
 
