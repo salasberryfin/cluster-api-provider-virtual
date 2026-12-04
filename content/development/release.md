@@ -40,12 +40,25 @@ GitHub release `v0.0.1` contains:
 
 ## Using a release
 
-Point clusterctl at the release assets:
+`clusterctl init` does not accept full URLs directly, so register the
+versioned release assets in `~/.cluster-api/clusterctl.yaml` (same as in
+[Installation]({{< relref "getting-started/installation" >}}), but with the
+tag-pinned URLs):
+
+```yaml
+providers:
+  - name: virtual-control-plane
+    type: ControlPlaneProvider
+    url: https://github.com/salasberryfin/cluster-api-provider-virtual/releases/download/v0.0.1/control-plane-components.yaml
+  - name: virtual-infrastructure
+    type: InfrastructureProvider
+    url: https://github.com/salasberryfin/cluster-api-provider-virtual/releases/download/v0.0.1/infrastructure-components.yaml
+```
 
 ```shell
 clusterctl init \
-  --control-plane github.com/salasberryfin/cluster-api-provider-virtual/releases/download/v0.0.1/control-plane-components.yaml \
-  --infrastructure github.com/salasberryfin/cluster-api-provider-virtual/releases/download/v0.0.1/infrastructure-components.yaml
+  --control-plane virtual-control-plane \
+  --infrastructure virtual-infrastructure
 ```
 
 Or generate a cluster from the attached template:
