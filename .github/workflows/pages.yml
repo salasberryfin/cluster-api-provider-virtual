@@ -1,8 +1,9 @@
 # Builds the documentation website with Hugo and publishes it to GitHub Pages.
 #
 # The website source (Markdown + Hugo config) lives on the gh-pages branch.
-# This workflow file lives on the default branch because GitHub only runs
-# Pages workflows from there; it checks out the gh-pages content to build it.
+# Keep this file on both main and gh-pages: a push only triggers the workflow
+# if the file exists on the pushed branch. The checkout step below always
+# builds the gh-pages content.
 #
 # Requires the repository setting: Settings -> Pages -> Source = "GitHub Actions".
 
