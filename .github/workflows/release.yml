@@ -11,6 +11,8 @@ jobs:
   push-control-plane-image:
     name: Push control plane image
     uses: ./.github/workflows/push-image.yml
+    permissions:
+      packages: write # push to ghcr.io
     with:
       tag: ${{ github.ref_name }}
       image: ghcr.io/${{ github.repository_owner }}/cluster-api-virtual-control-plane
