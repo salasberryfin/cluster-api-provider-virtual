@@ -21,6 +21,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
@@ -33,6 +34,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/recorder"
 
 	controlplanev1alpha1 "github.com/salasberryfin/cluster-api-provider-virtual/api/controlplane/v1alpha1"
 	"github.com/salasberryfin/cluster-api-provider-virtual/internal/engines"
@@ -47,8 +49,9 @@ import (
 // VirtualControlPlaneReconciler reconciles a VirtualControlPlane object
 type VirtualControlPlaneReconciler struct {
 	client.Client
-	Scheme  *runtime.Scheme
-	Engines map[string]engines.Engine
+	Scheme   *runtime.Scheme
+	Engines  map[string]engines.Engine
+	Recorder recorder.EventRecorder
 }
 
 // +kubebuilder:rbac:groups=controlplane.cluster.x-k8s.io,resources=virtualcontrolplanes,verbs=get;list;watch;create;update;patch;delete
@@ -162,6 +165,19 @@ func (r *VirtualControlPlaneReconciler) reconcileNormal(ctx context.Context, vir
 
 	if err := eng.Install(ctx, virtualControlPlane.Spec, cluster); err != nil {
 		log.Error(err, "Failed to install virtual control plane", "engine", virtualControlPlane.Spec.Engine.Name)
+
+		reason := "InstallFailed"
+		if strings.Contains(err.Error(), "values") {
+			reason = "InvalidEngineValues"
+		}
+
+		conditions.Set(virtualControlPlane, metav1.Condition{
+			Type:    clusterv1.ReadyCondition,
+			Status:  metav1.ConditionFalse,
+			Reason:  reason,
+			Message: err.Error(),
+		})
+		r.Recorder.Eventf(virtualControlPlane, nil, corev1.EventTypeWarning, reason, "Install", err.Error())
 
 		return ctrl.Result{}, err
 	}

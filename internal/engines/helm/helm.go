@@ -4,8 +4,10 @@ package helm
 
 import (
 	"context"
+	"fmt"
 
 	"helm.sh/helm/v4/pkg/action"
+	chartutil "helm.sh/helm/v4/pkg/chart/common/util"
 	"helm.sh/helm/v4/pkg/chart/loader"
 	"helm.sh/helm/v4/pkg/cli"
 	"helm.sh/helm/v4/pkg/kube"
@@ -51,6 +53,10 @@ func (c *Client) InstallOrUpgrade(ctx context.Context, opts InstallOptions) erro
 	chart, err := loader.Load(chartPath)
 	if err != nil {
 		return err
+	}
+
+	if err := chartutil.ValidateAgainstSchema(chart, opts.Values); err != nil {
+		return fmt.Errorf("invalid chart values: %w", err)
 	}
 
 	if _, err := action.NewGet(c.actionConfig).Run(opts.ReleaseName); err == nil {

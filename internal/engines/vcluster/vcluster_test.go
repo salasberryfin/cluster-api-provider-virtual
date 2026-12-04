@@ -18,7 +18,7 @@ kind: Config
 clusters:
 - name: demo
   cluster:
-    server: https://demo.demo.svc:443
+    server: https://demo.demo:443
 contexts:
 - name: demo
   context:
@@ -58,7 +58,7 @@ func TestStatus(t *testing.T) {
 				secret("demo", map[string][]byte{kubeconfigKey: []byte(kubeconfig)}),
 			},
 			wantReady: true,
-			wantHost:  "demo.demo.svc",
+			wantHost:  "demo.demo",
 			wantPort:  443,
 		},
 	}
@@ -143,7 +143,7 @@ func TestChartValues(t *testing.T) {
 	}
 
 	export, _ := values["exportKubeConfig"].(map[string]any)
-	if server, _ := export["server"].(string); server != "https://demo.demo.svc:443" {
+	if server, _ := export["server"].(string); server != "https://demo.demo:443" {
 		t.Errorf("got server %q, want the vcluster service", server)
 	}
 

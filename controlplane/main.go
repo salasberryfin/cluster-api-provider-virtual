@@ -194,9 +194,10 @@ func main() {
 	activeEngines := setVirtualClusterEngines(restCfg)
 
 	if err := (&controlplanecontroller.VirtualControlPlaneReconciler{
-		Client:  mgr.GetClient(),
-		Scheme:  mgr.GetScheme(),
-		Engines: activeEngines,
+		Client:   mgr.GetClient(),
+		Scheme:   mgr.GetScheme(),
+		Engines:  activeEngines,
+		Recorder: mgr.GetEventRecorder("virtualcontrolplane-controller"),
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "controlplane-virtualcontrolplane")
 		os.Exit(1)
