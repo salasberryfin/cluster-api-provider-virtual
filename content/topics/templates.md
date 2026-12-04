@@ -48,5 +48,5 @@ values: |
 ## Customizing
 
 Both templates are plain Cluster API manifests. Copy one, edit the
-`VirtualControlPlane` spec, and apply it — see
+`VirtualControlPlane` spec, and apply it, see
 [Engines]({{< relref "topics/engine" >}}) for the fields you can tune.

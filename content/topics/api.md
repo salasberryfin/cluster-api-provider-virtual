@@ -5,7 +5,7 @@ weight: 3
 
 # API reference
 
-CAPV defines two custom resources.
+CAPVIRT defines two custom resources.
 
 ## VirtualControlPlane
 
@@ -17,7 +17,7 @@ the workload cluster.
 ### Spec
 
 | Field | Required | Description |
-|---|---|---|
+| --- | --- | --- |
 | `spec.version` | yes | Kubernetes version of the control plane, e.g. `v1.36.0`. |
 | `spec.engine` | yes | The engine to run the control plane with (see [Engines]({{< relref "topics/engine" >}})). |
 | `spec.engine.name` | yes | Engine name, e.g. `vcluster`. |
@@ -28,7 +28,7 @@ the workload cluster.
 ### Status
 
 | Field | Description |
-|---|---|
+| --- | --- |
 | `status.conditions` | Standard Cluster API conditions (`Ready`, `Available`, ...). |
 | `status.initialization.controlPlaneInitialized` | Whether the control plane is fully provisioned (part of the Cluster API contract). |
 | `status.replicas` / `readyReplicas` / `availableReplicas` / `upToDateReplicas` | Replica counts for the control plane. |
@@ -39,7 +39,7 @@ the workload cluster.
 Group: `infrastructure.cluster.x-k8s.io/v1alpha1`
 
 The infrastructure reference of a virtual cluster. It carries no
-provisioning logic — it exists to satisfy the Cluster API contract and mirrors
+provisioning logic. It exists to satisfy the Cluster API contract and mirrors
 the control plane's endpoint and readiness.
 
 ### Spec

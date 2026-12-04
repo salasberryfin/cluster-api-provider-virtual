@@ -23,15 +23,16 @@ clusterctl init \
   --infrastructure github.com/salasberryfin/cluster-api-provider-virtual/infrastructure@latest
 ```
 
-This installs two deployments into the `capv-system` namespace:
+This installs two deployments, each into their own namespace:
 
-- `capv-control-plane-controller-manager`
-- `capv-infrastructure-controller-manager`
+- `capv-control-plane-controller-manager` in `capvirt-control-plane-system`.
+- `capv-infrastructure-controller-manager` in `capvirt-control-plane-system`.
 
 Check that both are running:
 
 ```shell
-kubectl -n capv-system get deployments
+kubectl -n capvirt-control-plane-system get deployments
+kubectl -n capvirt-infrastructure-system get deployments
 ```
 
 ## Verify the CRDs
