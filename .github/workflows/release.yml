@@ -46,7 +46,7 @@ jobs:
         run: make release VERSION=${{ github.ref_name }}
 
       - name: Upload the release assets as an artifact
-        uses: actions/upload-artifact@6f51ac03daa5e7fcc41b1e5b1010bb45cca4cd0 # v6.0.0
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: release-assets-${{ github.ref_name }}
           path: out
