@@ -9,11 +9,9 @@
 
 ## ✨ What is Cluster API Provider Virtual?
 
-Cluster API Provider Virtual (CAPV) is a [Cluster API](https://cluster-api.sigs.k8s.io/) provider that lets you provision **virtual Kubernetes clusters**, clusters whose control plane runs as a pod inside your existing management cluster instead of on dedicated virtual machines.
+Cluster API Provider Virtual (CAPVIRT) is a [Cluster API](https://cluster-api.sigs.k8s.io/) provider that lets you provision **virtual Kubernetes clusters**, clusters whose control plane runs as a pod inside your existing management cluster instead of on dedicated virtual machines.
 
-This makes workload clusters cheap, fast to create, and easy to throw away. Handy for CI, tenant isolation, or running clusters where you can't (or don't want to) spin up VMs.
-
-CAPV ships two providers:
+CAPVIRT ships two providers:
 
 | Provider | Resource | Role |
 |---|---|---|
